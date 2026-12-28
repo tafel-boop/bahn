@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 
-var VERSION='2026-12-28-7';
+var VERSION='2026-12-28-8';
 
 /* ---------- Voreinstellungen ---------- */
 var VORGABE={
@@ -28,11 +28,13 @@ var ORTE={
     {titel:'Ludwigsburg',passt:function(x){return x.art!=='b'&&NORD.test(x.ziel)}}]}
 };
 var BW='https://www.efa-bw.de/mobidata-bw/',VVS='https://www3.vvs.de/mngvvs/',SERVER=[BW,VVS];
-var TAKT={abfahrten:30000,fahrten:120000,stoerung:300000,uhr:36e5,version:18e5};
+/* Über diese Linien führt der Weg normalerweise; Störungen dort stehen direkt beim Ziel */
+var WEG={'de:08118:5519':['412','S4','S5','427'],'de:08118:5543':['412','S4','S5'],'de:08111:79':['U15','U4']};
+var TAKT={abfahrten:30000,fahrten:60000,stoerung:120000,uhr:36e5,version:6e5};
 
 /* ---------- Zustand ---------- */
 var $=function(i){return document.getElementById(i)};
-var S=lade(),abf=null,fahrten={},meldungen=null,meldFehler=false,letzte=0,versatz=0,server=0,limit=40,fehler=false,wachBis=0,bild={},zuletzt={};
+var letzteAkut='',S=lade(),abf=null,fahrten={},ausfaelle={},meldungen=null,bekannt={},meldFehler=false,letzte=0,versatz=0,server=0,limit=40,fehler=false,wachBis=0,bild={},zuletzt={};
 
 function lade(){
   var s=JSON.parse(JSON.stringify(VORGABE)),g=null,alt=null;
@@ -95,26 +97,45 @@ function holeAbfahrten(){
   }).catch(function(){fehler=true;zeichne()});
 }
 
+function haltId(x){return String(x||'').split(':').slice(0,3).join(':')}
+function emsId(x){var m=/ems-\d+/.exec(x||'');return m?m[0]:String(x||'')}
+function leseFahrt(j){
+  var L=j.legs||[],ok=L.length>0,linien=[],teile=[],vor=0;
+  function zeit(o,k,soll){return Date.parse((soll?'':o[k+'TimeEstimated'])||o[k+'TimePlanned']||'')}
+  L.forEach(function(l){
+    var a=zeit(l.origin,'departure'),b=zeit(l.destination,'arrival'),t=l.transportation,p=t&&t.product,aus=hatAusfall(l)||hatAusfall(l.origin)||hatAusfall(l.destination);
+    if(aus||(vor&&a<vor-30000))ok=false;
+    vor=b;
+    if(p&&p.class<99){
+      var x={nr:nummer(t),art:art(p)},g=(l.hints||[]).filter(function(h){return h.type==='RTIncidentCall'&&h.content})[0];linien.push(x);
+      var halte={};[l.origin,l.destination].concat(l.stopSequence||[]).forEach(function(h){halte[haltId(h.parent&&h.parent.type==='stop'?h.parent.id:h.id)]=1});
+      teile.push({linie:x,ab:a,soll:zeit(l.origin,'departure',1),spaet:Math.round(Math.max(a-zeit(l.origin,'departure',1),b-zeit(l.destination,'arrival',1))/60000),aus:aus,
+        grund:g?klartext(g.content):'',ids:(l.infos||[]).map(function(i){return emsId(i.id)}),halte:halte});
+      (l.infos||[]).forEach(function(i){merkeInfo(i,x)});
+    }else if(b-a>=4*60000)linien.push({fuss:Math.round((b-a)/60000)}); /* längere Fußwege zeigen */
+  });
+  var erste=linien.filter(function(x){return x.nr})[0];
+  if(!erste)return null;
+  return{ok:ok,ab:zeit(L[0].origin,'departure'),an:zeit(L[L.length-1].destination,'arrival'),linien:linien,erste:erste,teile:teile};
+}
+function frage(von,nach,ohne){
+  return hole('XML_TRIP_REQUEST2?outputFormat=rapidJSON&type_origin=any&name_origin='+encodeURIComponent(von)+'&type_destination=any&name_destination='+encodeURIComponent(nach)+'&useRealtime=1&calcNumberOfTrips=7&genC=0'+(ohne||'')).then(function(d){return(d.journeys||[]).map(leseFahrt).filter(function(f){return f&&f.ab&&f.an})});
+}
+function gestoert(nr,j){return(meldungen||[]).some(function(m){return m.akut&&m.von<=j&&m.bis>j&&m.linien.some(function(l){return l.nr===nr})})}
 function holeFahrt(z){
   var id=z.id,von=S.start.id;
   /* Geht es mit dem Bus los, dann die Stadtbahn ausklammern, sonst drängelt sich die U15 vor */
   var ohne=/^\d/.test(z.linie||'')&&von==='de:08111:100'?'&excludedMeans=checkbox&exclMOT_2=on&exclMOT_3=on':'';
-  return hole('XML_TRIP_REQUEST2?outputFormat=rapidJSON&type_origin=any&name_origin='+encodeURIComponent(von)+'&type_destination=any&name_destination='+encodeURIComponent(id)+'&useRealtime=1&calcNumberOfTrips=7&genC=0'+ohne).then(function(d){
+  return frage(von,id,ohne).then(function(l){
+    var j=jetzt();
+    /* Ist die Stammlinie gestört oder kommt lange nicht, dann auch alle anderen Wege holen */
+    if(ohne&&(gestoert(z.linie,j)||!l.some(function(f){return f.ok&&f.erste.nr===z.linie&&f.ab<j+75*60000})))
+      return frage(von,id).then(function(m){return l.concat(m)},function(){return l});
+    return l;
+  }).then(function(l){
     if(von!==S.start.id)return;
-    fahrten[id]=(d.journeys||[]).map(function(j){
-      var L=j.legs||[],ok=L.length>0,linien=[],vor=0;
-      function zeit(o,k){return Date.parse(o[k+'TimeEstimated']||o[k+'TimePlanned']||'')}
-      L.forEach(function(l){
-        var a=zeit(l.origin,'departure'),b=zeit(l.destination,'arrival'),t=l.transportation,p=t&&t.product;
-        if(hatAusfall(l)||hatAusfall(l.origin)||hatAusfall(l.destination)||(vor&&a<vor-30000))ok=false;
-        vor=b;
-        if(p&&p.class<99)linien.push({nr:nummer(t),art:art(p)});
-        else if(b-a>=4*60000)linien.push({fuss:Math.round((b-a)/60000)}); /* längere Fußwege zeigen */
-      });
-      var erste=linien.filter(function(x){return x.nr})[0];
-      if(!ok||!erste)return null;
-      return{ab:zeit(L[0].origin,'departure'),an:zeit(L[L.length-1].destination,'arrival'),linien:linien,erste:erste};
-    }).filter(function(f){return f&&f.ab&&f.an});
+    fahrten[id]=l.filter(function(f){return f.ok});
+    ausfaelle[id]=l.filter(function(f){return !f.ok&&f.teile.some(function(t){return t.aus||t.spaet>=5})});
     zeichne();
   }).catch(function(){if(!fahrten[id])fahrten[id]=null;zeichne()});
 }
@@ -136,13 +157,14 @@ function pruefeUhr(){
 var ERLEDIGT=/beendet|behoben|aufgehoben|wieder frei|wieder regulär/i;
 var WICHTIG=/ausf[aä]ll|fällt|fallen|gesperrt|sperrung|unterbroch|unterbrechung|entf[aä]ll|umleit|umgeleitet|ersatz|nicht bedient|nicht angefahren|baustelle|bauarbeiten|fahrplanänderung|störung|verspätung|eingestellt|verlegt/i;
 var EGAL=/treppe|schalterhalle|aufzug|fahrkarte|zusätzliche fahrten|fahrplanwechsel/i;
-function klartext(h){return(h||'').replace(/\r/g,'').replace(/[ \t]+/g,' ').replace(/ ?\n ?/g,'\n').replace(/\n{3,}/g,'\n\n').trim()}
+function klartext(h){return(h||'').replace(/<br[^>]*>|<\/(?:p|div|li)>/gi,'\n').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/\r/g,'').replace(/[ \t]+/g,' ').replace(/ ?\n ?/g,'\n').replace(/\n{3,}/g,'\n\n').trim()}
 function holeStoerungen(){
   zuletzt.stoerung=Date.now();
   var d=ort(jetzt()),tag=zz(d.getUTCDate())+'.'+zz(d.getUTCMonth()+1)+'.'+d.getUTCFullYear();
   return eins(VVS,'XML_ADDINFO_REQUEST?outputFormat=rapidJSON&filterPublicationStatus=current&filterDateValid='+tag,30000).then(function(r){
     if(!r.infos)throw new Error('leer');
     var j=jetzt();
+    (r.infos.current||[]).forEach(function(i){bekannt[emsId(i.id)]=1});
     meldungen=(r.infos.current||[]).map(function(i){
       var p=i.properties||{},a=i.affected||{},l=(i.infoLinks||[])[0]||{},titel=klartext(l.subtitle||l.urlText),inhalt=klartext(l.content);
       if(!titel||i.type==='infrastructure'||EGAL.test(titel))return null;
@@ -152,11 +174,59 @@ function holeStoerungen(){
       if(!akut&&!WICHTIG.test(titel+' '+inhalt.slice(0,400)))return null;
       var linien=[];
       (a.lines||[]).forEach(function(x){var n=x.number||'';if(n&&!linien.some(function(y){return y.nr===n}))linien.push({nr:n,art:art(x.product)})});
-      return{id:i.id,titel:titel,inhalt:inhalt,von:zeit.von,bis:zeit.bis,akut:akut&&!ERLEDIGT.test(titel),vorbei:akut&&ERLEDIGT.test(titel),linien:linien,
-        stopps:(a.stops||[]).map(function(x){return x.id})};
+      return{id:emsId(i.id),seit:Date.parse((i.timestamps||{}).creation||'')||0,titel:titel,inhalt:inhalt,von:zeit.von,bis:zeit.bis,akut:akut&&!ERLEDIGT.test(titel),vorbei:akut&&ERLEDIGT.test(titel),linien:linien,
+        stopps:(a.stops||[]).map(function(x){return haltId(x.id)})};
     }).filter(Boolean);
     meldFehler=false;zeichne();
+    /* neue oder beendete Störung: Fahrzeiten sofort neu rechnen lassen */
+    var akut=meldungen.filter(function(m){return m.akut}).map(function(m){return m.id}).join();
+    if(akut!==letzteAkut){letzteAkut=akut;holeFahrten()}
   }).catch(function(){meldFehler=true;zeichne()});
+}
+
+/* Hängt an einer Fahrt eine Meldung, die noch nicht in der Liste steht, wird die Liste sofort neu geholt */
+function merkeInfo(i){
+  var id=emsId(i.id),t=klartext(((i.infoLinks||[])[0]||{}).subtitle);
+  if(bekannt[id]||i.type==='infrastructure'||EGAL.test(t)||!meldungen)return;
+  bekannt[id]=1;
+  setTimeout(function(){if(Date.now()-zuletzt.stoerung>20000)holeStoerungen().then(holeFahrten)},500);
+}
+/* Kurzfassung einer Meldung: Grund und Folge */
+var GRUND=[[/person(?:en)?\b[^.]{0,40}gleis/i,'Person im Gleis'],[/notarzt|ärztlich|medizinisch/i,'Notarzteinsatz'],[/feuerwehr|\bbrand\b|\bfeuer\b/i,'Feuerwehreinsatz'],
+  [/bombe|entschärfung/i,'Bombenentschärfung'],[/unfall|unfälle|kollision|zusammensto/i,'Unfall'],[/polizei/i,'Polizeieinsatz'],[/fahrleitung|oberleitung/i,'Oberleitung defekt'],
+  [/weichenst|\bweiche\b|defekten? weiche/i,'Weichenstörung'],[/stellwerk/i,'Stellwerk gestört'],[/signal/i,'Signalstörung'],[/gleisschaden|gleisstörung|schienenbruch|schaden am gleis/i,'Gleisschaden'],
+  [/stromausfall|stromversorgung|energieversorgung/i,'Stromausfall'],[/fahrzeug(?:störung|defekt|schaden)|(?:defekt|liegen ?geblieben|gestört|technisch)[^.]{0,40}(?:zug|bahn\b|bus\b|fahrzeug|tür)/i,'Fahrzeug defekt'],
+  [/streik/i,'Streik'],[/personal(?:ausf|mang|eng)|krankheitsbedingt|krankenstand/i,'Personalmangel'],[/unwetter|sturm|schnee|glätte|glatteis|eisregen|witterung|hochwasser/i,'Wetter'],
+  [/falschparker|falsch geparkt/i,'Falschparker'],[/wasserrohrbruch/i,'Wasserrohrbruch'],[/demonstration|kundgebung|veranstaltung|silvester|neujahr/i,'Veranstaltung'],
+  [/bauarbeiten|baustelle|instandhaltung|gleisarbeiten|baumaßnahme/i,'Bauarbeiten']];
+var FOLGE=[[/unterbroch|unterbrechung|gesperrt|sperrung/i,'Strecke gesperrt'],[/umgeleitet|umleitung/i,'Umleitung'],[/ausf[aä]ll|entf[aä]ll/i,'Ausfälle'],[/verspät|verzöger/i,'Verspätungen'],[/nicht (?:bedient|angefahren)/i,'Halt entfällt']];
+function treffer(liste,a,b){
+  function t(x){return liste.filter(function(g){return g[0].test(x)})[0]}
+  var g=t(a)||t(b);return g?g[1]:'';
+}
+function kurzfassung(m){
+  var g=treffer(GRUND,m.titel,m.inhalt),f=treffer(FOLGE,m.titel,m.inhalt);
+  if(!g)return m.titel.replace(/^(?:(?:stadtbahn|s-bahn|bus)?linien?\s+)?[\w, \/]{1,24}:\s*/i,'')||m.titel;
+  return g+(f?', '+f:'');
+}
+/* Wie lange noch? Zuerst zählt, was im Text steht („voraussichtlich bis 16.50 Uhr“), sonst die Gültigkeit der Meldung */
+var UNKLAR=/bis auf weiteres|nicht absehbar|noch unklar|dauer[^.]{0,40}(?:unklar|unbekannt|nicht bekannt)|nicht bekannt/i;
+function endeImText(m,j){
+  var t=m.titel+'. '+m.inhalt,re=/\bbis\s+((?:voraussichtlich|vsl\.?|mindestens|etwa|circa|zirka|ca\.?|gegen|ungefähr|um|heute)\s+)*(\d{1,2})(?:[.:](\d{2}))?\s*uhr/gi,x,bester=null;
+  while((x=re.exec(t))){
+    var um=t.slice(Math.max(0,x.index-70),re.lastIndex+45);
+    if(+x[2]>24||!/voraussichtlich|vsl|dauer|dauern|circa|zirka|ca\.|etwa|behoben|beendet/i.test(um))continue;
+    var tag=ort(j),ms=Date.UTC(tag.getUTCFullYear(),tag.getUTCMonth(),tag.getUTCDate(),+x[2],+(x[3]||0))-berlin(j);
+    if(ms<j-12*36e5)ms+=864e5; /* „bis 1 Uhr“ meint die kommende Nacht */
+    if(bester===null||ms>bester)bester=ms;
+  }
+  return bester;
+}
+function wieLange(m,j){
+  var e=m.akut?endeImText(m,j):null;
+  if(e!==null)return e>j?'noch '+dauerText(Math.ceil((e-j)/60000))+', bis '+uhr(e):'sollte seit '+uhr(e)+' vorbei sein';
+  if(m.akut&&UNKLAR.test(m.titel+' '+m.inhalt)||!(m.bis<j+400*864e5))return'Ende noch nicht bekannt';
+  return(m.akut?'gemeldet bis ':'bis ')+(datum(m.bis)===datum(j)||m.bis-j<10*36e5?uhr(m.bis):datum(m.bis));
 }
 
 /* ---------- Rechnen ---------- */
@@ -173,35 +243,65 @@ function karten(){
 function besteFahrten(z,j){
   var f=fahrten[z.id];if(!f)return f;
   var gut=f.filter(function(x){return x.ab-fuss(x.erste.art)*60000>j-30000});
-  if(z.linie){var g=gut.filter(function(x){return x.erste.nr===z.linie});if(g.length)gut=g}
-  return gut.sort(function(a,b){return a.an-b.an||b.ab-a.ab});
+  function nachAnkunft(a,b){return a.an-b.an||b.ab-a.ab}
+  gut.sort(nachAnkunft);
+  /* Stammlinie bevorzugen, außer sie ist gestört oder man käme damit über eine halbe Stunde später an */
+  if(z.linie&&!gestoert(z.linie,j)){var g=gut.filter(function(x){return x.erste.nr===z.linie});if(g.length&&g[0].an-gut[0].an<=30*60000)gut=g}
+  return gut;
+}
+function hausLinien(){
+  var l={};karten().forEach(function(k){if(k.linie)l[k.linie]=1;else(abf||[]).filter(k.passt).slice(0,8).forEach(function(x){l[x.nr]=1})});return l;
+}
+/* Was stört gerade auf dem Weg zu diesem Ziel? Das Wichtigste steht vorn */
+function zielMeldungen(z,j){
+  var f=besteFahrten(z,j)||[],b=f[0],l=[],weg={},jetztWeg={},ids={},halte={};
+  if(S.start.id==='de:08111:100')(WEG[z.id]||[z.linie].concat(z.auch||[])).forEach(function(n){if(n)weg[n]=1});
+  f.slice(0,2).forEach(function(x,i){x.teile.forEach(function(t){weg[t.linie.nr]=1;if(!i){jetztWeg[t.linie.nr]=1;t.ids.forEach(function(n){ids[n]=1});for(var h in t.halte)halte[h]=1}})});
+  (meldungen||[]).forEach(function(m){
+    if(m.von>j||m.bis<=j||m.vorbei)return;
+    var meine=m.linien.filter(function(x){return weg[x.nr]}),da=meine.filter(function(x){return jetztWeg[x.nr]});
+    if(m.akut){
+      if(!meine.length&&!(!m.linien.length&&m.stopps.some(function(h){return halte[h]})))return;
+      l.push({rang:da.length||ids[m.id]?0:1,akut:true,linie:(da[0]||meine[0]),kurz:kurzfassung(m),wann:wieLange(m,j),m:m});
+    }else if(ids[m.id]&&da.length&&m.bis<j+21*864e5&&(!m.stopps.length||m.stopps.some(function(h){return halte[h]})))
+      l.push({rang:4,akut:false,linie:da[0],kurz:kurzfassung(m),wann:wieLange(m,j),m:m});
+  });
+  /* Fahrt, die man in der nächsten Stunde genommen hätte, fällt aus */
+  (ausfaelle[z.id]||[]).filter(function(x){return x.ab>j&&x.ab<j+36e5&&(!z.linie||x.erste.nr===z.linie)}).slice(0,1).forEach(function(x){
+    var t=x.teile.filter(function(t){return t.aus})[0]||x.teile.slice().sort(function(a,b){return b.spaet-a.spaet})[0];
+    l.push({rang:2,akut:true,linie:t.linie,kurz:t.aus?'um '+uhr(t.soll)+' fällt aus':t.spaet+' Min Verspätung',wann:t.grund||(t.aus?'andere Fahrt ist eingerechnet':'Anschluss klappt nicht')});
+  });
+  if(b){
+    var t=b.teile.slice().sort(function(x,y){return y.spaet-x.spaet})[0];
+    if(t.spaet>=5)l.push({rang:3,akut:true,linie:t.linie,kurz:t.spaet+' Min Verspätung',wann:t.grund||'ist schon eingerechnet'});
+  }
+  return l.map(function(x,i){return[x.rang,i,x]}).sort(function(a,b){return a[0]-b[0]||a[1]-b[1]}).map(function(x){return x[2]});
 }
 function meineLinien(j){
-  var l={};
-  karten().forEach(function(k){if(k.linie)l[k.linie]=1;else(abf||[]).filter(k.passt).slice(0,8).forEach(function(x){l[x.nr]=1})});
-  S.ziele.forEach(function(z){(z.auch||[]).forEach(function(n){l[n]=1});(besteFahrten(z,j)||[]).slice(0,2).forEach(function(f){f.linien.forEach(function(x){if(x.nr)l[x.nr]=1})})});
+  var l=hausLinien();
+  S.ziele.forEach(function(z){(z.auch||[]).forEach(function(n){l[n]=1});(S.start.id==='de:08111:100'&&WEG[z.id]||[]).forEach(function(n){l[n]=1});(besteFahrten(z,j)||[]).slice(0,2).forEach(function(f){f.linien.forEach(function(x){if(x.nr)l[x.nr]=1})})});
   return l;
 }
 function warnungen(j){
-  var meine=meineLinien(j),rot=[],hinweis=[],halte=[S.start.id].concat(S.ziele.map(function(z){return z.id}));
+  var haus=hausLinien(),meine=meineLinien(j),rot=[],hinweis=[],halte=[S.start.id].concat(S.ziele.map(function(z){return z.id}));
   /* 1. Einzelne Fahrten von zu Hause, die in den nächsten 60 Minuten ausfallen */
   karten().forEach(function(k){
     var aus=(abf||[]).filter(function(x){return k.passt(x)&&x.aus&&x.soll>j-60000&&x.soll<j+36e5});
-    if(aus.length)rot.push({linien:[aus[0]],titel:(aus.length>1?'Fahrten um ':'Fahrt um ')+aus.map(function(x){return uhr(x.soll)}).join(', ')+(aus.length>1?' fallen aus':' fällt aus'),inhalt:'',von:0,bis:0});
+    if(aus.length)rot.push({haus:true,linien:[aus[0]],titel:(aus.length>1?'Fahrten um ':'Fahrt um ')+aus.map(function(x){return uhr(x.soll)}).join(', ')+(aus.length>1?' fallen aus':' fällt aus'),inhalt:'',von:0,bis:0});
   });
   /* 2. Meldungen des VVS für meine Linien und Haltestellen */
   (meldungen||[]).forEach(function(m){
     if(m.bis<j)return;
     var l=m.linien.filter(function(x){return meine[x.nr]});
     if(!l.length&&!m.stopps.some(function(s){return halte.indexOf(s)>=0}))return;
-    var x={linien:l,titel:m.titel,inhalt:m.inhalt,von:m.von,bis:m.bis,vorbei:m.vorbei,id:m.id};
+    var x={linien:l,titel:m.titel,inhalt:m.inhalt,von:m.von,bis:m.bis,vorbei:m.vorbei,id:m.id,akut:m.akut,seit:m.seit,haus:l.some(function(n){return haus[n.nr]})||(!l.length&&m.stopps.indexOf(S.start.id)>=0)};
     if(m.akut&&m.von<=j)rot.push(x);else hinweis.push(x);
   });
   /* zuerst, was U15 und 412 selbst lahmlegt, dann einzelne Ausfälle, dann der Rest */
   var eigene=karten().map(function(k){return k.linie});
   function rang(x){return !x.id?1:x.linien.some(function(l){return eigene.indexOf(l.nr)>=0})?0:2}
   rot=rot.map(function(x,i){return[rang(x),i,x]}).sort(function(a,b){return a[0]-b[0]||a[1]-b[1]}).map(function(x){return x[2]});
-  return{rot:rot,hinweis:hinweis,linien:Object.keys(meine)};
+  return{rot:rot,oben:rot.filter(function(x){return x.haus}),hinweis:hinweis,linien:Object.keys(meine)};
 }
 
 /* ---------- Sonnenstand in Stuttgart: nach Sonnenuntergang wird der untere Teil dunkel ---------- */
@@ -238,19 +338,19 @@ function zeichne(){
 
   var K=karten(),F=nacht?NACHT:FARBEN,fa=K.map(function(k){return F[kartenArt(k)]}),li=fa[0]||F.u,re=fa[1]||li;
   wennNeu('felder',li+re,function(){R.style.setProperty('--links',li);R.style.setProperty('--rechts',re)});
-  zeichneKarten(K,j);zeichneZiele(j);
-
-  var w=warnungen(j);
-  zeichneWarnung(w);
+  zeichneKarten(K,j);
+  var w=warnungen(j),beimZiel=zeichneZiele(j);
+  zeichneWarnung(w,j);
+  w.hinweis=w.hinweis.filter(function(x){return !beimZiel[x.id]}); /* steht schon beim Ziel */
   var alt=letzte&&j-letzte>150000,st=$('stand');
   if(fehler&&(alt||!letzte)){st.className='aus';bild.stand=null;text(st,letzte?'Offline seit '+uhr(letzte)+', Zeiten ohne Live-Daten':'Keine Verbindung. Ist das WLAN an? Neuer Versuch alle 30 Sekunden.')}
   else if(letzte){
-    var hin=w.hinweis[0],s=(meldFehler&&!meldungen)?'Störungsmeldungen gerade nicht abrufbar.':hin?'':(meldungen&&!w.rot.length)?'Keine Störung gemeldet.':'';
+    var hin=w.hinweis[0],s=(meldFehler&&!meldungen)?'Störungsmeldungen gerade nicht abrufbar.':hin?'':(meldungen&&!w.rot.length&&!beimZiel.akut)?'Keine Störung gemeldet.':'';
     wennNeu('stand',[s,hin&&hin.titel,hin&&hin.von>j,w.hinweis.length,uhr(letzte)].join('|'),function(){
       st.className='';st.textContent='';
       if(hin){
         st.appendChild(bau('b','',(hin.vorbei?'':'Hinweis ')+hin.linien.map(function(x){return x.nr}).join(', ')+': '));
-        st.appendChild(document.createTextNode((hin.von>j?'ab '+uhr(hin.von)+' Uhr, ':'')+hin.titel+(w.hinweis.length>1?' (+ '+(w.hinweis.length-1)+')':'')+'. '));
+        st.appendChild(document.createTextNode((hin.von>j?'ab '+uhr(hin.von)+' Uhr, ':'')+hin.titel.replace(/\.+$/,'')+(w.hinweis.length>1?' (+ '+(w.hinweis.length-1)+')':'')+'. '));
       }else st.appendChild(document.createTextNode(s+' '));
       st.appendChild(document.createTextNode('Stand '+uhr(letzte)));
     });
@@ -319,19 +419,25 @@ function ankunft(z,an){
   return e.map(function(x){return(x.name||(e.length>1?'':'Da'))+' '+uhr(an+x.min*60000)}).join(', ');
 }
 function zeichneZiele(j){
+  var da={};
   var alle=S.ziele.map(function(z){
-    var o={name:z.name},f=besteFahrten(z,j);
+    var o={name:z.name},f=besteFahrten(z,j),st=zielMeldungen(z,j);
+    if(st.length){
+      o.stoer={akut:st[0].akut,linie:st[0].linie,kurz:st[0].kurz,wann:st[0].wann};
+      if(st[0].akut)da.akut=1;if(st[0].m)da[st[0].m.id]=1;
+    }
     if(f===undefined){o.leer='Suche Verbindung';return o}
     if(f===null){o.leer='Keine Verbindung';return o}
     if(!f.length){o.leer='Suche neue Verbindung';return o}
     var a=f[0],w=fuss(a.erste.art),geh=a.ab-w*60000;
     o.min=Math.round((a.an-geh)/60000)+((z.enden&&z.enden[0]||{}).min||0);
-    o.los=geh-j<60000?'Jetzt los':(w?'Los ':'Ab ')+uhr(geh);
+    o.los=(geh-j<60000?'Jetzt los':(w?'Los ':'Ab ')+uhr(geh))+(z.linie&&a.erste.nr!==z.linie?' mit '+a.erste.nr:'');
     o.da=ankunft(z,a.an);
     return o;
   });
   wennNeu('ziele',JSON.stringify(alle),function(){
     var box=$('ziele');box.textContent='';box.className='ziele schieb n'+alle.length;
+    document.documentElement.classList.toggle('zwarnt',alle.some(function(o){return o.stoer}));
     alle.forEach(function(o,i){
       var d=bau('button','fahrt'),z=bau('div','dauer'),t=bau('div');
       d.appendChild(bau('h2','',o.name));
@@ -340,11 +446,19 @@ function zeichneZiele(j){
         z.appendChild(bau('b','',String(o.min)));z.appendChild(bau('span','','Min'));
         t.appendChild(bau('p')).appendChild(bau('strong','',o.los));t.appendChild(bau('p','leise',o.da));
       }
-      d.appendChild(z);d.appendChild(t);box.appendChild(d);
+      d.appendChild(z);d.appendChild(t);
+      if(o.stoer){
+        var s=bau('div','stoer'+(o.stoer.akut?'':' plan')),s1=bau('p');
+        if(o.stoer.akut)s1.appendChild(dreieck());if(o.stoer.linie)s1.appendChild(schild(o.stoer.linie));s1.appendChild(bau('strong','',o.stoer.kurz));
+        s.appendChild(s1);s.appendChild(bau('p','leise',o.stoer.wann));d.appendChild(s);
+      }
+      box.appendChild(d);
       d.onclick=function(){zeigeVerbindungen(i)};
     });
   });
+  return da;
 }
+function dreieck(){var e=bau('span','dreieck');e.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-label="Störung"><path fill-rule="evenodd" d="M12 2.2c.7 0 1.3.4 1.7 1l8.9 15.6c.8 1.4-.1 3-1.7 3H3.1c-1.6 0-2.500-1.600-1.700-3L10.300 3.200c.4-.6 1-1 1.700-1zM10.800 8.500v6h2.400v-6zM10.800 16.500v2.400h2.400v-2.400z"/></svg>';return e}
 
 /* ---------- Antippen zeigt Einzelheiten ---------- */
 function oeffne(titel){text($('blatttitel'),titel);var l=$('meldliste');l.textContent='';$('meldungen').classList.remove('weg');$('meldungen').scrollTop=0;return l}
@@ -362,6 +476,10 @@ function zeigeAbfahrten(i){
 }
 function zeigeVerbindungen(i){
   var z=S.ziele[i],j=jetzt(),l=oeffne(z.name),f=(besteFahrten(z,j)||[]).slice(0,5);
+  zielMeldungen(z,j).forEach(function(x){
+    if(x.m){l.appendChild(meldungBox(x.m,x.linie?[x.linie]:[],j));return}
+    var d=bau('div','meldung');d.appendChild(schild(x.linie));d.appendChild(bau('h3','',x.kurz));d.appendChild(bau('p','hilfe',x.wann));l.appendChild(d);
+  });
   f.forEach(function(v){
     var e=bau('div','eintrag'),w=fuss(v.erste.art),k=bau('span','rest kette');
     e.appendChild(bau('b','',(w?'Los ':'Ab ')+uhr(v.ab-w*60000)));
@@ -371,26 +489,29 @@ function zeigeVerbindungen(i){
   if(!f.length)l.appendChild(bau('p','','Gerade keine Verbindung gefunden.'));
 }
 
-function zeichneWarnung(w){
-  wennNeu('warnung',(w.rot[0]?w.rot[0].titel:'')+w.rot.length,function(){
-    var b=$('warnung');b.textContent='';b.classList.toggle('weg',!w.rot.length);document.documentElement.classList.toggle('warnt',!!w.rot.length);
-    w.rot.slice(0,1).forEach(function(x,i){
-      var z=bau('span','zeile');z.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12 2.2c.7 0 1.3.4 1.7 1l8.9 15.6c.8 1.4-.1 3-1.7 3H3.1c-1.6 0-2.5-1.6-1.7-3L10.300 3.200c.4-.6 1-1 1.7-1zM10.800 8.500v6h2.400v-6zM10.800 16.500v2.400h2.400v-2.400z"/></svg>';x.linien.slice(0,3).forEach(function(l){z.appendChild(schild(l))});z.appendChild(bau('b','',x.titel));
-      if(!i)z.appendChild(bau('i','',w.rot.length>1?'+ '+(w.rot.length-1)+' weitere':'Mehr'));
-      b.appendChild(z);
-    });
+function zeichneWarnung(w,j){
+  var x=w.oben[0],kurz=x?(x.id?kurzfassung(x):x.titel):'',wann=x&&x.id?wieLange(x,j):'',mehr=w.oben.length-1;
+  wennNeu('warnung',kurz+wann+mehr+(x?x.linien.map(function(l){return l.nr}):''),function(){
+    var b=$('warnung');b.textContent='';b.classList.toggle('weg',!x);document.documentElement.classList.toggle('warnt',!!x);
+    if(!x)return;
+    var z=bau('span','zeile');z.appendChild(dreieck());x.linien.slice(0,3).forEach(function(l){z.appendChild(schild(l))});z.appendChild(bau('b','',kurz));
+    z.appendChild(bau('i','',(wann||'Mehr')+(mehr>0?', + '+mehr+' weitere':'')));b.appendChild(z);
   });
+}
+function meldungBox(x,linien,j){
+  function zp(ms){return datum(ms)+', '+uhr(ms)+' Uhr'}
+  var d=bau('div','meldung');linien.forEach(function(n){d.appendChild(schild(n))});
+  d.appendChild(bau('h3','',x.titel));
+  if(x.bis){
+    var w=x.akut&&!x.vorbei?wieLange(x,j):'';
+    d.appendChild(bau('p','hilfe',(x.von>j?'Ab '+zp(x.von):x.akut&&x.seit?'Gemeldet um '+uhr(x.seit)+' Uhr':'Gilt gerade')+(w?', '+w:x.bis<j+400*864e5?', bis '+zp(x.bis):'')));
+  }
+  if(x.inhalt)d.appendChild(bau('p','',x.inhalt));
+  return d;
 }
 function zeigeMeldungen(){
   var j=jetzt(),w=warnungen(j),l=oeffne('Meldungen');
-  function zp(ms){return datum(ms)+', '+uhr(ms)+' Uhr'}
-  w.rot.concat(w.hinweis).forEach(function(x){
-    var d=bau('div','meldung');x.linien.forEach(function(n){d.appendChild(schild(n))});
-    d.appendChild(bau('h3','',x.titel));
-    if(x.bis)d.appendChild(bau('p','hilfe',(x.von>j?'Ab '+zp(x.von):'Gilt gerade')+(x.bis<j+400*864e5?', bis '+zp(x.bis):'')));
-    if(x.inhalt)d.appendChild(bau('p','',x.inhalt));
-    l.appendChild(d);
-  });
+  w.rot.concat(w.hinweis).forEach(function(x){l.appendChild(meldungBox(x,x.linien,j))});
   if(!l.children.length)l.appendChild(bau('p','',(meldungen?'':'Die Störungsmeldungen sind gerade nicht abrufbar. ')||'Für deine Linien ist gerade nichts gemeldet.'));
   l.appendChild(bau('p','hilfe','Beobachtet werden: '+w.linien.join(', ')+'. Quelle: VVS, Angaben ohne Gewähr.'));l.lastChild.style.marginTop='20px';
 }
@@ -432,7 +553,7 @@ function einst(){
 }
 function neu(){sichern();einst();zeichne()}
 function start(x){
-  S.start={id:x.id,name:x.name};sichern();abf=null;fahrten={};letzte=0;limit=40;bild={};
+  S.start={id:x.id,name:x.name};sichern();abf=null;fahrten={};ausfaelle={};letzte=0;limit=40;bild={};
   $('suchstart').value='';$('trefferstart').textContent='';einst();zeichne();holeAbfahrten();holeFahrten();
 }
 function suche(feld,liste,wahl){

@@ -27,7 +27,10 @@
 @media (orientation:portrait) and (max-width:640px){:root{--u:.76vh}}
 @media (orientation:landscape){.warnt{--u:.925vh}}
 @media (orientation:portrait){.warnt{--u:.61vh}}
-@media (max-height:480px){:root,.warnt{--u:5.6px}}
+/* mit Störung beim Ziel braucht der untere Teil mehr Platz */
+@media (orientation:landscape){.zwarnt{--u:.92vh}.zwarnt.warnt{--u:.86vh}}
+@media (orientation:portrait){.zwarnt{--u:.6vh}.zwarnt.warnt{--u:.56vh}}
+@media (max-height:480px){:root,.warnt,.zwarnt,.zwarnt.warnt{--u:5.6px}}
 *{box-sizing:border-box;margin:0;min-width:0}
 html,body{height:100%}
 body{background:var(--grund);color:var(--text);font-family:Inter,-apple-system,Roboto,"Segoe UI",system-ui,sans-serif;font-optical-sizing:auto;-webkit-text-size-adjust:100%;overflow-x:hidden}
@@ -44,7 +47,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .warnung{flex:none;display:block;width:100%;border:0;text-align:left;background:#fff;color:#14171c;padding:calc(1.9*var(--u)) calc(7*var(--u));font-size:calc(3*var(--u));line-height:1.3;animation:runter .35s ease-out}
 .warnung span.zeile{display:flex;align-items:baseline;padding:calc(.35*var(--u)) 0}
 .warnung .linie{margin-right:.6em;flex:none}
-.warnung svg{flex:none;width:1.25em;height:1.25em;margin-right:.6em;align-self:center;color:#d92c1c}
+.dreieck{flex:none;display:inline-block;width:1.2em;height:1.2em;margin-right:.45em;color:#d92c1c}
+.dreieck svg{display:block;width:100%;height:100%}
+.warnung .dreieck{align-self:center;margin-right:.6em}
 .warnung .linie.u{background:#0a4a9c}.warnung .linie.s{background:#1c7d37}.warnung .linie.b{background:#e2001a}
 .nacht .warnung{background:#8792a4;color:#0a0d12}
 .warnung b{font-weight:650}
@@ -105,6 +110,13 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .fahrt p{font-size:calc(2.7*var(--u));line-height:1.42}
 .fahrt p strong{font-weight:600}
 .leise{color:var(--leise)}
+/* Störung auf dem Weg zu diesem Ziel: was ist los, wie lange noch */
+.stoer{margin-top:calc(1.5*var(--u))}
+.fahrt .stoer p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stoer p:first-child{display:flex;align-items:center}
+.stoer strong{overflow:hidden;text-overflow:ellipsis}
+.stoer .linie{flex:none;margin-right:.5em;font-size:.88em}
+.abend .stoer .dreieck{color:#ff5d49}.nacht .stoer .dreieck{color:#a8402f}
 .n4 .dauer b{font-size:calc(8.4*var(--u))}.n4 .fahrt p{font-size:calc(2.4*var(--u))}
 .kette{white-space:nowrap}
 .kette i{font-style:normal;color:#59616e;padding:0 .3em}
@@ -120,6 +132,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 
 @media (orientation:portrait){
   .kopf,.karte,.warnung{padding-left:calc(5*var(--u));padding-right:calc(5*var(--u))}
+  .warnung span.zeile{flex-wrap:wrap}
+  .warnung i{flex:1 0 100%;margin-left:0;padding-left:0}
   .karte{padding-right:calc(1.5*var(--u))}
   .wohin{font-size:calc(3.6*var(--u))}
   .mitte1{display:block;height:auto;margin-top:calc(5*var(--u))}
@@ -130,6 +144,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   .fahrt{display:grid;grid-template-columns:36% 26% minmax(0,1fr);align-items:center}
   .fahrt h2{color:var(--text);font-size:calc(3.1*var(--u))}
   .dauer{margin:0}.dauer b{font-size:calc(8.4*var(--u))}
+  .stoer{grid-column:1/-1;margin-top:calc(.8*var(--u))}
   .fuss1{padding-left:calc(5*var(--u));padding-right:calc(3.4*var(--u))}
 }
 @media (max-width:640px) and (orientation:portrait){
@@ -255,7 +270,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <p class="hilfe" style="margin-top:28px">Fahrplandaten: EFA-BW / MobiData BW (NVBW), Datenlizenz Deutschland Namensnennung 2.0. Störungen: VVS. Angaben ohne Gewähr. Schrift: Inter (SIL Open Font License).</p>
 </div></div>
 
-<!-- VERSION='2026-12-28-7' bei jeder Änderung hier und in tafel.js hochzählen -->
-<script src="tafel.js?2026-12-28-7"></script>
+<!-- VERSION='2026-12-28-8' bei jeder Änderung hier und in tafel.js hochzählen -->
+<script src="tafel.js?2026-12-28-8"></script>
 </body>
 </html>
