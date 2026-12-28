@@ -6,8 +6,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0a4a9c">
 <meta name="robots" content="noindex">
+<!-- damit auch alte Geräte die Tafel vom Startbildschirm ohne Browserleiste öffnen -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="application-name" content="Nächste Bahn">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
+<link rel="icon" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face{font-family:Inter;src:url(inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
@@ -272,7 +276,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <p class="hilfe" style="margin-top:28px">Fahrplandaten: EFA-BW / MobiData BW (NVBW), Datenlizenz Deutschland Namensnennung 2.0. Störungen: VVS. Angaben ohne Gewähr. Schrift: Inter (SIL Open Font License).</p>
 </div></div>
 
-<!-- VERSION='2026-12-28-10' bei jeder Änderung hier und in tafel.js hochzählen -->
-<script src="tafel.js?2026-12-28-10"></script>
+<!-- VERSION='2026-12-28-11' bei jeder Änderung hier und in tafel.js hochzählen -->
+<script src="tafel.js?2026-12-28-11"></script>
 </body>
 </html>

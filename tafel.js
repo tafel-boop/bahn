@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 
-var VERSION='2026-12-28-10';
+var VERSION='2026-12-28-11';
 
 /* ---------- Voreinstellungen ---------- */
 var VORGABE={
