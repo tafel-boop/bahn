@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 
-var VERSION='2026-12-28-3';
+var VERSION='2026-12-28-4';
 
 /* ---------- Voreinstellungen ---------- */
 var VORGABE={
@@ -210,13 +210,26 @@ function sonne(ms){
   var ra=Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L)),de=Math.asin(Math.sin(e)*Math.sin(L)),H=((18.697374558+24.06570982441908*d)*15+9.16)*r-ra,b=48.85*r;
   return Math.asin(Math.sin(b)*Math.sin(de)+Math.cos(b)*Math.cos(de)*Math.cos(H))/r;
 }
-var FARBEN=[[-9,[20,35,92]],[-3,[52,58,146]],[3,[29,84,178]],[10,[10,92,198]]];
-function himmel(h){
-  var i=0;if(h<=FARBEN[0][0])return FARBEN[0][1];
-  while(i<FARBEN.length-1&&h>FARBEN[i+1][0])i++;
-  if(i===FARBEN.length-1)return FARBEN[i][1];
-  var a=FARBEN[i],b=FARBEN[i+1],t=(h-a[0])/(b[0]-a[0]);
-  return a[1].map(function(v,k){return Math.round(v+(b[1][k]-v)*t)});
+/* je Verkehrsmittel eine Farbe: Sonne tief unter dem Horizont, Dämmerung, Sonne hoch */
+var FARBEN={
+  u:[[-8,[17,50,122]],[2,[18,78,178]],[10,[10,92,198]]],
+  b:[[-8,[126,24,22]],[2,[174,32,28]],[10,[200,38,30]]],
+  s:[[-8,[14,70,36]],[2,[20,102,50]],[10,[24,122,56]]],
+  z:[[-8,[30,34,42]],[2,[44,50,60]],[10,[52,58,70]]]
+};
+var NACHT={u:'rgb(3,12,34)',b:'rgb(36,7,6)',s:'rgb(3,24,11)',z:'rgb(10,12,16)'};
+function himmel(art,h,nacht){
+  if(nacht)return NACHT[art];
+  var F=FARBEN[art],i=0;
+  if(h<=F[0][0])return'rgb('+F[0][1]+')';
+  while(i<F.length-1&&h>F[i+1][0])i++;
+  if(i===F.length-1)return'rgb('+F[i][1]+')';
+  var a=F[i],b=F[i+1],t=(h-a[0])/(b[0]-a[0]);
+  return'rgb('+a[1].map(function(v,k){return Math.round(v+(b[1][k]-v)*t)})+')';
+}
+function kartenArt(k){
+  if(k.linie)return/^U/.test(k.linie)?'u':/^S\d/.test(k.linie)?'s':/^[\dNX]/.test(k.linie)?'b':'z';
+  var x=(abf||[]).filter(k.passt)[0];return x?x.art:'s';
 }
 
 /* ---------- Zeichnen ---------- */
@@ -230,7 +243,6 @@ function wennNeu(k,s,f){if(bild[k]!==s){bild[k]=s;f()}}
 function zeichne(){
   var j=jetzt(),m=tagMin(j),R=document.documentElement,nacht=S.nacht&&im(m,S.von*60,S.bis*60),h=sonne(j);
   R.classList.toggle('nacht',nacht);R.classList.toggle('abend',!nacht&&h<-4);
-  wennNeu('himmel',nacht?'':himmel(h).join(),function(){if(nacht)R.style.removeProperty('--feld');else R.style.setProperty('--feld','rgb('+himmel(h).join()+')')});
   var schlaeft=S.zeitan&&!im(m,S.an,S.aus)&&Date.now()>wachBis;
   $('schlaf').classList.toggle('weg',!schlaeft);
 
@@ -238,7 +250,8 @@ function zeichne(){
   wennNeu('kopf',S.start.name,function(){var e=$('halt');e.textContent=o&&o.titel||S.start.name});
   text($('uhr'),uhr(j));
 
-  var K=karten();
+  var K=karten(),fa=K.map(function(k){return himmel(kartenArt(k),h,nacht)}),li=fa[0]||himmel('u',h,nacht),re=fa[1]||li;
+  wennNeu('felder',li+re,function(){R.style.setProperty('--links',li);R.style.setProperty('--rechts',re)});
   zeichneKarten(K,j);zeichneZiele(j);
 
   var w=warnungen(j);
@@ -273,7 +286,7 @@ function zeichneKarten(K,j){
   wennNeu('karten',K.map(function(k){return k.schluessel}).join('~')+S.start.id,function(){
     box.textContent='';
     K.forEach(function(k,i){
-      var c=bau('button','karte'),w=bau('div','wohin'),mi=bau('div','mitte1'),z=bau('div','zahl');
+      var c=bau('button','karte '+kartenArt(k)),w=bau('div','wohin'),mi=bau('div','mitte1'),z=bau('div','zahl');
       z.appendChild(bau('b'));z.appendChild(bau('span'));mi.appendChild(z);mi.appendChild(bau('div','info'));
       c.appendChild(w);c.appendChild(mi);c.appendChild(bau('span','ampel weg'));box.appendChild(c);
       c.onclick=function(){zeigeAbfahrten(i)};
@@ -284,7 +297,7 @@ function zeichneKarten(K,j){
     var c=box.children[i],offen=(abf||[]).filter(function(x){return k.passt(x)&&x.ab>j-15000}),faehrt=offen.filter(function(x){return !x.aus}),
         n=faehrt[0],d=faehrt[1],weg=offen.filter(function(x){return x.aus&&n&&x.soll<=n.soll})[0],a=n?ampel(n,j):null;
     var zahl='...',einheit='',wort=true,eins='',zwei='';
-    var kopf=n||offen[0]||(k.linie?{nr:k.linie,art:/^U/.test(k.linie)?'u':/^S/.test(k.linie)?'s':'b',ziel:''}:null);
+    var kopf=n||offen[0]||(k.linie?{nr:k.linie,art:kartenArt(k),ziel:''}:null);
     wennNeu('w'+i,kopf?kopf.nr+(k.titel||k.wohin||kopf.ziel):'-',function(){
       var w=c.querySelector('.wohin');w.textContent='';if(kopf)w.appendChild(schild(kopf));w.appendChild(bau('em','',k.titel?'Richtung '+k.titel:k.wohin||(kopf&&kopf.ziel)||''))});
     if(n){
@@ -365,7 +378,7 @@ function zeichneWarnung(w){
   wennNeu('warnung',(w.rot[0]?w.rot[0].titel:'')+w.rot.length,function(){
     var b=$('warnung');b.textContent='';b.classList.toggle('weg',!w.rot.length);document.documentElement.classList.toggle('warnt',!!w.rot.length);
     w.rot.slice(0,1).forEach(function(x,i){
-      var z=bau('span','zeile');x.linien.slice(0,3).forEach(function(l){z.appendChild(schild(l))});z.appendChild(bau('b','',x.titel));
+      var z=bau('span','zeile');z.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12 2.2c.7 0 1.3.4 1.7 1l8.9 15.6c.8 1.4-.1 3-1.7 3H3.1c-1.6 0-2.5-1.6-1.7-3L10.300 3.200c.4-.6 1-1 1.7-1zM10.800 8.500v6h2.400v-6zM10.800 16.500v2.400h2.400v-2.400z"/></svg>';x.linien.slice(0,3).forEach(function(l){z.appendChild(schild(l))});z.appendChild(bau('b','',x.titel));
       if(!i)z.appendChild(bau('i','',w.rot.length>1?'+ '+(w.rot.length-1)+' weitere':'Mehr'));
       b.appendChild(z);
     });

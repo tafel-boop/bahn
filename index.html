@@ -11,18 +11,18 @@
 <link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face{font-family:Inter;src:url(inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
-/* Die Farbe des großen Feldes (--feld) folgt dem Stand der Sonne, siehe himmel() */
+/* U-Bahn blau, S-Bahn grün, Bus rot. Die großen Felder (--links, --rechts) werden mit der Sonne heller und dunkler, siehe himmel() */
 :root{
   --u:1vh;
-  --feld:#0a5cc6;--feldtext:#fff;--feldleise:rgba(255,255,255,.74);--feldlinie:rgba(255,255,255,.3);--schild:#0d2b57;
+  --links:#0a5cc6;--rechts:#c8261e;--feldtext:#fff;--feldleise:rgba(255,255,255,.84);--ring:#fff;
   --grund:#fff;--text:#14171c;--leise:#59616e;--linie:#dfe3e9;
   --alarm:#c62a17;--alarmtext:#fff;
-  --ubahn:#0a4a9c;--sbahn:#1c7d37;--zug:#30343b;--bus:#5a6472;
+  --ubahn:#0a4a9c;--sbahn:#1c7d37;--zug:#30343b;--bus:#c1231b;
 }
-.abend{--grund:#0b1130;--text:#eef2fb;--leise:#a3aecb;--linie:#252d55;--ubahn:#2f6fd0;--sbahn:#23893f;--zug:#4a5266;--bus:#59658a}
-.nacht{--feld:#000;--feldtext:#a7b4c9;--feldleise:#748298;--feldlinie:rgba(150,170,200,.25);--schild:#04070c;
+.abend{--grund:#0d0f14;--text:#f0f2f6;--leise:#a6adba;--linie:#262a33;--ubahn:#2f6fd0;--sbahn:#23893f;--zug:#4a5266;--bus:#cf342b}
+.nacht{--feldtext:#b4bfd0;--feldleise:#8792a4;--ring:#8792a4;
   --grund:#000;--text:#98a4b6;--leise:#6d798b;--linie:#161c25;--alarm:#7c2317;--alarmtext:#f0c9c2;
-  --ubahn:#163a6b;--sbahn:#17492a;--zug:#2b3038;--bus:#333b46}
+  --ubahn:#163a6b;--sbahn:#17492a;--zug:#2b3038;--bus:#6b1a15}
 @media (orientation:portrait){:root{--u:.66vh}}
 @media (orientation:portrait) and (max-width:640px){:root{--u:.76vh}}
 @media (orientation:landscape){.warnt{--u:.925vh}}
@@ -41,25 +41,29 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .tafel{min-height:100%;display:flex;flex-direction:column;overflow:hidden}
 
 /* Warnung */
-.warnung{flex:none;display:block;width:100%;border:0;text-align:left;background:var(--alarm);color:var(--alarmtext);padding:calc(1.7*var(--u)) calc(7*var(--u));font-size:calc(3*var(--u));line-height:1.3;animation:runter .35s ease-out}
+.warnung{flex:none;display:block;width:100%;border:0;text-align:left;background:#fff;color:#14171c;padding:calc(1.9*var(--u)) calc(7*var(--u));font-size:calc(3*var(--u));line-height:1.3;animation:runter .35s ease-out}
 .warnung span.zeile{display:flex;align-items:baseline;padding:calc(.35*var(--u)) 0}
-.warnung .linie{background:#fff;color:#a01d0d;margin-right:.6em;flex:none}
-.nacht .warnung .linie{background:#d8a59d;color:#3a0d06}
+.warnung .linie{margin-right:.6em;flex:none}
+.warnung svg{flex:none;width:1.25em;height:1.25em;margin-right:.6em;align-self:center;color:#d92c1c}
+.warnung .linie.u{background:#0a4a9c}.warnung .linie.s{background:#1c7d37}.warnung .linie.b{background:#c1231b}
+.nacht .warnung{background:#8792a4;color:#0a0d12}
 .warnung b{font-weight:650}
 .warnung i{font-style:normal;margin-left:auto;padding-left:1em;white-space:nowrap;opacity:.85;font-size:.85em}
 @keyframes runter{from{opacity:0;transform:translateY(-40%)}to{opacity:1;transform:none}}
 
 /* Großes Feld: die beiden Linien von zu Hause */
-.feld{background:var(--feld);color:var(--feldtext);flex:1 1 auto;display:flex;transition:background-color 3s linear}
-.feld .in{flex:1;display:flex;flex-direction:column;padding:calc(4.6*var(--u)) calc(7*var(--u)) calc(5.4*var(--u))}
-.feld .linie{background:#fff;color:var(--schild)}
-.nacht .feld .linie{background:#7f8da3}
+.feld{background:linear-gradient(to right,var(--links) 50%,var(--rechts) 50%);color:var(--feldtext);flex:1 1 auto;display:flex}
+.feld .in{flex:1;display:flex;flex-direction:column;padding:calc(4.6*var(--u)) 0 calc(5.4*var(--u))}
+.kopf,.karte{padding:0 calc(7*var(--u))}
+.feld .linie{background:#fff;color:#1d2127}
+.feld .linie.u{color:#0a4a9c}.feld .linie.s{color:#17692f}.feld .linie.b{color:#b51f17}
+.nacht .feld .linie{background:#8792a4;color:#0a0d12}
 .kopf{display:flex;justify-content:space-between;align-items:baseline;font-size:calc(3.8*var(--u));font-weight:600;letter-spacing:-.02em;white-space:nowrap;color:var(--feldleise)}
 .kopf h1{font:inherit;letter-spacing:inherit}
 .uhr{font-variant-numeric:tabular-nums;color:var(--feldtext)}
 
-.paar{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:calc(8*var(--u));align-content:center}
-.karte{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;width:100%;background:none;border:0;padding:0;text-align:left;color:inherit}
+.paar{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:center}
+.karte{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;width:100%;background:none;border:0;text-align:left;color:inherit}
 .wohin{display:flex;align-items:center;max-width:100%;font-size:calc(4*var(--u));font-weight:550;letter-spacing:-.02em;line-height:1.2}
 .wohin .linie{margin-right:.55em;flex:none}
 .wohin em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -75,10 +79,14 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .info span{white-space:nowrap}
 
 /* Ampel: lohnt sich das Losgehen noch? */
-.ampel{display:inline-block;border-radius:99px;padding:.52em 1.05em;font-size:calc(3.5*var(--u));font-weight:650;letter-spacing:-.015em;line-height:1.2;white-space:nowrap;transition:background-color .4s,color .4s}
+.ampel{display:inline-block;border-radius:99px;padding:.52em 1.05em;font-size:calc(3.5*var(--u));font-weight:650;letter-spacing:-.015em;line-height:1.2;white-space:nowrap;box-shadow:0 0 0 calc(.45*var(--u)) var(--ring);transition:background-color .4s,color .4s}
+.eintrag .ampel{box-shadow:none}
 .ampel.gruen{background:#34c77b;color:#04240f}
 .ampel.gelb{background:#ffd23f;color:#2b2000}
-.ampel.rot{background:#e33d2c;color:#fff}
+.ampel.rot{background:#d92c1c;color:#fff}
+/* auf dem roten Bus-Feld tagsüber dunkler, damit sich das Rot abhebt */
+.karte.b .ampel.rot{background:#7a0e08}.abend .karte.b .ampel.rot{background:#e03a2a}
+.nacht .karte.b .ampel.rot{background:#7c2317}
 .nacht .ampel.gruen{background:#1f6b43;color:#d5efe0}
 .nacht .ampel.gelb{background:#8a6f16;color:#fff3c9}
 .nacht .ampel.rot{background:#7c2317;color:#f0c9c2}
@@ -108,8 +116,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .knopf svg{display:block;width:24px;height:24px}
 
 @media (orientation:portrait){
-  .feld .in,.warnung{padding-left:calc(5*var(--u));padding-right:calc(5*var(--u))}
-  .paar{column-gap:calc(5*var(--u))}
+  .kopf,.karte,.warnung{padding-left:calc(5*var(--u));padding-right:calc(5*var(--u))}
+  .karte{padding-right:calc(1.5*var(--u))}
   .wohin{font-size:calc(3.6*var(--u))}
   .mitte1{display:block;margin-top:calc(5*var(--u))}
   .zahl{margin:0 0 calc(5*var(--u))}
@@ -122,9 +130,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   .fuss1{padding-left:calc(5*var(--u));padding-right:calc(3.4*var(--u))}
 }
 @media (max-width:640px) and (orientation:portrait){
-  .feld .in,.warnung,.ziele,.ziele.n3,.fuss1{padding-left:20px;padding-right:20px}
+  .kopf,.warnung,.ziele,.ziele.n3,.fuss1{padding-left:20px;padding-right:20px}
+  .karte{padding-left:20px;padding-right:6px}
   .fuss1{padding-right:8px}
-  .paar{column-gap:16px}
   .zahl b{font-size:calc(20*var(--u))}
   .wohin{display:block;font-size:calc(2.9*var(--u))}
   .wohin em{display:block;margin-top:.4em}
@@ -242,7 +250,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <p class="hilfe" style="margin-top:28px">Fahrplandaten: EFA-BW / MobiData BW (NVBW), Datenlizenz Deutschland Namensnennung 2.0. Störungen: VVS. Angaben ohne Gewähr. Schrift: Inter (SIL Open Font License).</p>
 </div></div>
 
-<!-- VERSION='2026-12-28-3' bei jeder Änderung hier und in tafel.js hochzählen -->
-<script src="tafel.js?2026-12-28-3"></script>
+<!-- VERSION='2026-12-28-4' bei jeder Änderung hier und in tafel.js hochzählen -->
+<script src="tafel.js?2026-12-28-4"></script>
 </body>
 </html>
