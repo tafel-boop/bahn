@@ -8,504 +8,258 @@
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
+<link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+@font-face{font-family:Inter;src:url(inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
+/* Die Farbe des großen Feldes (--feld) folgt dem Stand der Sonne, siehe himmel() */
 :root{
   --u:1vh;
-  --feld:#0a4a9c; --feldtext:#fff; --feldleise:#c9dcf5; --feldlinie:rgba(255,255,255,.32);
-  --grund:#fff; --text:#14171c; --leise:#59616e; --linie:#dfe3e9;
-  --alarm:#c62a17; --alarmtext:#fff;
-  --ubahn:#0a4a9c; --sbahn:#1c7d37; --zug:#30343b; --bus:#5a6472;
+  --feld:#0a5cc6;--feldtext:#fff;--feldleise:rgba(255,255,255,.74);--feldlinie:rgba(255,255,255,.3);--schild:#0d2b57;
+  --grund:#fff;--text:#14171c;--leise:#59616e;--linie:#dfe3e9;
+  --alarm:#c62a17;--alarmtext:#fff;
+  --ubahn:#0a4a9c;--sbahn:#1c7d37;--zug:#30343b;--bus:#5a6472;
 }
-.nacht{
-  --feld:#04070c; --feldtext:#aebbd0; --feldleise:#74839a; --feldlinie:rgba(150,170,200,.25);
-  --grund:#000; --text:#98a4b6; --leise:#6d798b; --linie:#161c25;
-  --alarm:#7c2317; --alarmtext:#f0c9c2;
-  --ubahn:#163a6b; --sbahn:#17492a; --zug:#2b3038; --bus:#333b46;
-}
+.abend{--grund:#0b1130;--text:#eef2fb;--leise:#a3aecb;--linie:#252d55;--ubahn:#2f6fd0;--sbahn:#23893f;--zug:#4a5266;--bus:#59658a}
+.nacht{--feld:#000;--feldtext:#a7b4c9;--feldleise:#748298;--feldlinie:rgba(150,170,200,.25);--schild:#04070c;
+  --grund:#000;--text:#98a4b6;--leise:#6d798b;--linie:#161c25;--alarm:#7c2317;--alarmtext:#f0c9c2;
+  --ubahn:#163a6b;--sbahn:#17492a;--zug:#2b3038;--bus:#333b46}
 @media (orientation:portrait){:root{--u:.66vh}}
-@media (orientation:portrait) and (max-width:640px){:root{--u:.61vh}}
-@media (max-height:480px){:root{--u:5.6px}}
+@media (orientation:portrait) and (max-width:640px){:root{--u:.76vh}}
+@media (orientation:landscape){.warnt{--u:.925vh}}
+@media (orientation:portrait){.warnt{--u:.61vh}}
+@media (max-height:480px){:root,.warnt{--u:5.6px}}
 *{box-sizing:border-box;margin:0;min-width:0}
 html,body{height:100%}
-body{background:var(--grund);color:var(--text);font-family:-apple-system,"SF Pro Display",Roboto,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%;overflow-x:hidden}
+body{background:var(--grund);color:var(--text);font-family:Inter,-apple-system,Roboto,"Segoe UI",system-ui,sans-serif;font-optical-sizing:auto;-webkit-text-size-adjust:100%;overflow-x:hidden}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #4d94ee;outline-offset:2px}
 .weg{display:none!important}
-.linie{display:inline-block;border-radius:.28em;padding:.1em .42em;font-weight:700;line-height:1.25;color:#fff;background:var(--zug);white-space:nowrap}
+.linie{display:inline-block;border-radius:.3em;padding:.1em .42em;font-weight:700;line-height:1.25;color:#fff;background:var(--zug);white-space:nowrap;font-variant-numeric:tabular-nums}
 .linie.u{background:var(--ubahn)}.linie.s{background:var(--sbahn)}.linie.b{background:var(--bus)}
 
 .tafel{min-height:100%;display:flex;flex-direction:column;overflow:hidden}
-.feld{background:var(--feld);color:var(--feldtext);flex:1 1 auto;display:flex}
-.feld .in{flex:1;display:flex;flex-direction:column;padding:calc(3.4*var(--u)) calc(5*var(--u)) calc(3*var(--u))}
-.feld .linie{background:#fff;color:var(--ubahn)}
-.feld .linie.s{color:var(--sbahn)}.feld .linie.b{color:#3d4552}.feld .linie.z{color:#1d2127}
-.nacht .feld .linie{background:#7f8da3;color:#04070c}
-.kopf{display:flex;justify-content:space-between;align-items:baseline;font-size:calc(4.6*var(--u));font-weight:600;letter-spacing:-.015em}
-.kopf h1{font:inherit;letter-spacing:inherit}
-.uhr{font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:.6em}
 
-.haupt{flex:1;display:flex;align-items:center;padding:calc(1.5*var(--u)) 0}
-.zahl{flex:none;display:flex;align-items:baseline;margin-right:calc(5*var(--u))}
-.zahl b{font-size:calc(35*var(--u));line-height:.82;font-weight:700;letter-spacing:-.05em;padding-right:.06em;display:inline-block}
-.zahl span{font-size:calc(6*var(--u));font-weight:600;letter-spacing:-.02em}
-.zahl.wort b{font-size:calc(20*var(--u));line-height:1}
+/* Warnung */
+.warnung{flex:none;display:block;width:100%;border:0;text-align:left;background:var(--alarm);color:var(--alarmtext);padding:calc(1.7*var(--u)) calc(5*var(--u));font-size:calc(3*var(--u));line-height:1.3;animation:runter .35s ease-out}
+.warnung span.zeile{display:flex;align-items:baseline;padding:calc(.35*var(--u)) 0}
+.warnung .linie{background:#fff;color:#a01d0d;margin-right:.6em;flex:none}
+.nacht .warnung .linie{background:#d8a59d;color:#3a0d06}
+.warnung b{font-weight:650}
+.warnung i{font-style:normal;margin-left:auto;padding-left:1em;white-space:nowrap;opacity:.85;font-size:.85em}
+@keyframes runter{from{opacity:0;transform:translateY(-40%)}to{opacity:1;transform:none}}
+
+/* Großes Feld: die beiden Linien von zu Hause */
+.feld{background:var(--feld);color:var(--feldtext);flex:1 1 auto;display:flex;transition:background-color 3s linear}
+.feld .in{flex:1;display:flex;flex-direction:column;padding:calc(3.2*var(--u)) calc(5*var(--u)) calc(2.4*var(--u))}
+.feld .linie{background:#fff;color:var(--schild)}
+.nacht .feld .linie{background:#7f8da3}
+.kopf{display:flex;justify-content:space-between;align-items:baseline;font-size:calc(4.2*var(--u));font-weight:650;letter-spacing:-.02em;white-space:nowrap}
+.kopf h1{font:inherit;letter-spacing:inherit}
+.kopf span{color:var(--feldleise);font-weight:450;padding-left:.35em}
+.kopf .uhr span{padding:0 .5em 0 0}
+.uhr{font-variant-numeric:tabular-nums}
+
+.paar{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:center;padding:calc(1.5*var(--u)) 0}
+.karte+.karte{border-left:1px solid var(--feldlinie);padding-left:calc(5*var(--u))}
+.wohin{display:flex;align-items:center;font-size:calc(4.3*var(--u));font-weight:600;letter-spacing:-.02em;line-height:1.2}
+.wohin .linie{margin-right:.5em;flex:none}
+.wohin em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mitte1{display:flex;align-items:center;margin-top:calc(2.2*var(--u))}
+.zahl{flex:none;display:flex;align-items:baseline;margin-right:calc(3.6*var(--u))}
+.zahl b{font-size:calc(25*var(--u));line-height:.86;font-weight:700;letter-spacing:-.06em;padding-right:.05em;display:inline-block}
+.zahl span{font-size:calc(4.4*var(--u));font-weight:600;letter-spacing:-.02em}
+.zahl.wort b{font-size:calc(14*var(--u));line-height:1}
 .neu{animation:neu .32s ease-out}
 @keyframes neu{from{opacity:0;transform:translateY(.09em)}to{opacity:1;transform:none}}
-.info{flex:1 1 34%;font-size:calc(3.2*var(--u));line-height:1.35}
-.info .wohin{font-size:calc(5.2*var(--u));line-height:1.15;font-weight:600;letter-spacing:-.02em;margin-bottom:.35em}
-.info .wohin .linie{margin-right:.35em}
-.info p+p{margin-top:.2em}
-.info .leise{color:var(--feldleise);white-space:nowrap}
-.los{font-weight:700}
-.spaet{display:inline-block;background:var(--alarm);color:var(--alarmtext);border-radius:.3em;padding:.02em .4em;font-weight:700}
-.danach{flex:0 1 36%;list-style:none;padding:0;margin-left:calc(4*var(--u));font-size:calc(3*var(--u))}
-.danach li{display:flex;align-items:center;padding:calc(1.35*var(--u)) 0;border-top:1px solid var(--feldlinie)}
-.danach li:first-child{border-top:0}
-.danach .linie{flex:none;margin-right:.7em}
-.danach .ziel{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.danach .zeit{flex:none;font-weight:600;font-variant-numeric:tabular-nums;padding-left:.7em}
-.danach .aus .ziel{text-decoration:line-through;opacity:.75}
+.info{font-size:calc(2.9*var(--u));line-height:1.4;color:var(--feldleise)}
+.los{display:block;color:var(--feldtext);font-weight:650;font-size:calc(3.5*var(--u));letter-spacing:-.01em;line-height:1.25;margin-bottom:.35em;white-space:nowrap}
+.los.bald,.los.jetzt{display:inline-block;border-radius:.45em;padding:.28em .6em;background:rgba(255,255,255,.2)}
+.los.jetzt{background:#fff;color:var(--schild);animation:neu .32s ease-out}
+.nacht .los.jetzt{background:#a7b4c9}
+.spaet{display:inline-block;background:var(--alarm);color:var(--alarmtext);border-radius:.3em;padding:0 .4em;font-weight:700;white-space:nowrap}
+.info .nb{white-space:nowrap}
 
-.gleis{position:relative;height:calc(11*var(--u));flex:none;margin-top:calc(1*var(--u))}
-.gleis::before{content:"";position:absolute;left:0;right:0;top:calc(4*var(--u));height:calc(.6*var(--u));border-radius:9px;background:var(--feldlinie)}
-.halt{position:absolute;left:0;top:calc(2.6*var(--u));width:calc(3.4*var(--u));height:calc(3.4*var(--u));border-radius:50%;background:var(--feld);border:calc(.75*var(--u)) solid var(--feldtext)}
-.marke{position:absolute;top:calc(7.4*var(--u));font-size:calc(2.5*var(--u));color:var(--feldleise);white-space:nowrap;transform:translateX(-50%)}
-.marke:first-of-type{transform:none}
-.bahn{position:absolute;left:0;top:calc(2*var(--u));font-size:calc(2.8*var(--u));transition:transform 1s linear;will-change:transform}
-.bahn .linie{transform:translateX(-50%);box-shadow:0 0 0 calc(.5*var(--u)) var(--feld);line-height:1.45}
-.bahn.oben{top:calc(-2.2*var(--u))}
+/* Zwei Gleise: jede Fahrt rollt auf die Haltestelle zu, gepunktet = Fußweg */
+.gleise{flex:none;position:relative}
+.gleis{position:relative;height:calc(6.6*var(--u));margin-left:calc(11*var(--u))}
+.gleis>.linie{position:absolute;left:calc(-11*var(--u));top:50%;transform:translateY(-50%);font-size:calc(2.6*var(--u))}
+.gleis .strang{position:absolute;right:0;top:50%;height:calc(.5*var(--u));margin-top:calc(-.25*var(--u));border-radius:9px;background:var(--feldlinie)}
+.gleis .fuss{position:absolute;left:0;top:50%;height:0;margin-top:calc(-.3*var(--u));border-top:calc(.6*var(--u)) dotted var(--feldlinie)}
+.bahn{position:absolute;left:0;top:50%;font-size:calc(2.6*var(--u));transition:transform 1s linear;will-change:transform}
+.bahn b{display:block;transform:translate(-1em,-50%);background:var(--feldtext);color:var(--schild);font-weight:700;line-height:1;padding:.42em .55em .42em .75em;border-radius:1em .35em .35em 1em;box-shadow:0 0 0 calc(.5*var(--u)) var(--feld);font-variant-numeric:tabular-nums;transition:box-shadow 3s linear}
+.bahn.aus b{background:var(--alarm);color:var(--alarmtext);text-decoration:line-through}
+.skala{position:relative;height:calc(3.6*var(--u));margin-left:calc(11*var(--u));font-size:calc(2.2*var(--u));color:var(--feldleise)}
+.skala span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.skala span:first-child{transform:none}
 
-.ziele{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0 calc(5*var(--u))}
-.ziele.n1{grid-template-columns:minmax(0,1fr)}
-.fahrt{padding:calc(3*var(--u)) 0 calc(1.6*var(--u));display:flex;align-items:center}
-.fahrt:nth-child(even){border-left:1px solid var(--linie);padding-left:calc(4*var(--u))}
-.ziele.n3{grid-template-columns:repeat(3,minmax(0,1fr))}
-.ziele.n4{grid-template-columns:repeat(4,minmax(0,1fr))}
-.n3 .fahrt,.n4 .fahrt{display:block;border-left:1px solid var(--linie);padding-left:calc(3*var(--u));padding-right:calc(1.5*var(--u))}
-.n3 .fahrt:first-child,.n4 .fahrt:first-child{border-left:0;padding-left:0}
-.n3 .danach2,.n4 .danach2{display:none}
-.n3 h2,.n4 h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.n3 .dauer b,.n4 .dauer b{font-size:calc(8.5*var(--u))}
-.n3 .kette,.n4 .kette{margin-top:.35em}
-.dauer{flex:none;min-width:calc(23*var(--u));padding-right:calc(3*var(--u))}
-.dauer h2{font-size:calc(3.3*var(--u));font-weight:600;letter-spacing:-.01em}
-.dauer b{font-size:calc(11*var(--u));line-height:1;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
-.dauer span{font-size:calc(3.4*var(--u));font-weight:600;padding-left:.25em}
-.weg2{font-size:calc(2.75*var(--u));line-height:1.45}
-.weg2 .kette{margin-bottom:.3em}
-.weg2 .kette i{font-style:normal;color:var(--leise);padding:0 .35em}
-.weg2 .zufuss{font-weight:600;white-space:nowrap}
-.weg2 .leise{color:var(--leise)}
-.weg2 strong{font-weight:700}
+/* Ziele */
+.ziele{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:calc(2.8*var(--u)) calc(5*var(--u)) calc(.6*var(--u))}
+.ziele.n1{grid-template-columns:minmax(0,1fr)}.ziele.n2{grid-template-columns:repeat(2,minmax(0,1fr))}.ziele.n4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.fahrt{padding-right:calc(3.4*var(--u))}
+.fahrt:last-child{padding-right:0}
+.fahrt+.fahrt{border-left:1px solid var(--linie);padding-left:calc(3.4*var(--u))}
+.titel{display:flex;align-items:center;justify-content:space-between}
+.fahrt h2{font-size:calc(3.3*var(--u));font-weight:650;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}
+.kette{flex:none;font-size:calc(2*var(--u));white-space:nowrap;padding-left:.8em}
+.kette i{font-style:normal;color:var(--leise);padding:0 .22em}
+.kette .zufuss{font-weight:600}
+.enden{display:flex;align-items:baseline;margin-top:calc(.6*var(--u))}
+.ende{white-space:nowrap;display:flex;align-items:flex-end}
+.ende+.ende{margin-left:calc(3.4*var(--u))}
+.ende b{font-size:calc(11.5*var(--u));line-height:1;letter-spacing:-.055em;font-weight:700;padding-right:.05em}
+.ende span{font-size:calc(2.7*var(--u));font-weight:600;line-height:1.2;padding-bottom:calc(1.55*var(--u))}
+.ende em{display:block;font-style:normal;color:var(--leise)}
+.fahrt p{font-size:calc(3*var(--u));line-height:1.4;margin-top:calc(.3*var(--u))}
+.fahrt p strong{font-weight:650}
+.fahrt .leise{color:var(--leise)}
+.n4 .kette{display:none}.n4 .ende b{font-size:calc(8.6*var(--u))}.n4 .ende span{font-size:calc(2.2*var(--u));padding-bottom:calc(1.1*var(--u))}.n4 .ende+.ende{margin-left:calc(1.6*var(--u))}.n4 .fahrt p{font-size:calc(2.6*var(--u))}
 
-.fuss{flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 calc(3.4*var(--u)) calc(1*var(--u)) calc(5*var(--u));color:var(--leise);font-size:14px;font-size:max(13px,calc(2*var(--u)))}
-.fuss p{padding:6px 12px 6px 0}
-.fuss .stoerung{color:var(--text);font-weight:600}
-.fuss .aus{background:var(--alarm);color:var(--alarmtext);border-radius:6px;padding:4px 10px;font-weight:600}
+.fuss1{flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 calc(3.4*var(--u)) calc(.8*var(--u)) calc(5*var(--u));color:var(--leise);font-size:max(13px,calc(1.9*var(--u)));line-height:1.35}
+.fuss1 p{padding:4px 12px 4px 0}
+.fuss1 b{color:var(--text);font-weight:600}
+.fuss1 .aus{background:var(--alarm);color:var(--alarmtext);border-radius:6px;padding:4px 10px;font-weight:600}
 .knopf{flex:none;width:48px;height:48px;border:0;border-radius:50%;background:none;color:var(--leise);padding:12px}
 .knopf:active{background:var(--linie)}
 .knopf svg{display:block;width:24px;height:24px}
 
 @media (orientation:portrait){
-  .haupt{flex-wrap:wrap;align-content:center}
-  .zahl{flex:none;margin-right:calc(4*var(--u))}
-  .info{flex:1 1 40%}
-  .danach{flex:1 1 100%;margin:calc(3*var(--u)) 0 0}
-  .ziele.n3,.ziele.n4{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .ziele .fahrt{display:block}
-  .ziele .fahrt:nth-child(odd){border-left:0;padding-left:0}
-  .ziele .fahrt:nth-child(n+3){border-top:1px solid var(--linie)}
-  .weg2 .kette{margin-top:.35em}
+  .mitte1{display:block}
+  .wohin{font-size:calc(3.7*var(--u))}
+  .karte+.karte{padding-left:calc(4*var(--u))}
+  .zahl{margin:0 0 calc(2.4*var(--u))}
+  .zahl b{font-size:calc(27*var(--u))}
+  .ziele,.ziele.n2,.ziele.n3,.ziele.n4{grid-template-columns:minmax(0,1fr);padding-top:0}
+  .fahrt,.fahrt+.fahrt{display:grid;grid-template-columns:42% minmax(0,1fr);align-items:center;padding:calc(1.7*var(--u)) 0;border-left:0}
+  .fahrt+.fahrt{border-top:1px solid var(--linie)}
+  .titel{display:block}
+  .kette{padding:calc(1*var(--u)) 0 0}
+  .enden{margin-top:0}
+  .ende b{font-size:calc(10*var(--u))}
 }
 @media (max-width:640px) and (orientation:portrait){
-  .feld .in{padding-left:20px;padding-right:20px}
-  .zahl{flex-basis:100%;margin:0 0 calc(3*var(--u))}
-  .info{flex-basis:100%}
-  .ziele,.ziele.n3,.ziele.n4{grid-template-columns:minmax(0,1fr);padding:0 20px}
-  .ziele .fahrt{display:flex;border-left:0;padding-left:0}
-  .ziele .fahrt:nth-child(n+2){border-top:1px solid var(--linie)}
-  .fuss{padding-left:20px;padding-right:8px}
+  .feld .in,.warnung,.ziele,.fuss1{padding-left:20px;padding-right:20px}
+  .fuss1{padding-right:8px}
+  .kopf .uhr span{display:none}
+  .karte+.karte{padding-left:18px}
+  .zahl b{font-size:calc(19*var(--u))}
+  .wohin{display:block;font-size:calc(3.2*var(--u))}
+  .wohin em{display:block;margin-top:.3em}
+  .los{font-size:calc(2.35*var(--u))}
+  .info{font-size:calc(2.3*var(--u))}
+  .fahrt,.fahrt+.fahrt{grid-template-columns:38% minmax(0,1fr)}
+  .fahrt h2{font-size:calc(2.8*var(--u))}
+  .ende b{font-size:calc(7*var(--u))}
+  .ende span{font-size:calc(2*var(--u));padding-bottom:calc(.8*var(--u))}
+  .fahrt p{font-size:calc(2.2*var(--u))}
+  .gleis,.skala{margin-left:calc(9*var(--u))}
+  .gleis>.linie{left:calc(-9*var(--u))}
+  .gleis>.linie,.bahn{font-size:calc(2.1*var(--u))}
 }
 
+/* Schwarz außerhalb der Anzeigezeiten */
+.schlaf{position:fixed;top:0;right:0;bottom:0;left:0;background:#000;z-index:4;border:0;width:100%;animation:auf .6s ease-out}
+@keyframes auf{from{opacity:0}to{opacity:1}}
+
+/* Einstellungen und Meldungen */
 .blatt{position:fixed;top:0;right:0;bottom:0;left:0;background:#f4f5f7;color:#14171c;overflow-y:auto;z-index:5;font-size:17px;line-height:1.45;-webkit-overflow-scrolling:touch}
-.nacht .blatt{background:#0d1117;color:#c6cfdc}
+.nacht .blatt,.abend .blatt{background:#0d1117;color:#c6cfdc}
 .blatt .mitte{max-width:720px;margin:0 auto;padding:20px 20px 60px}
 .blatt header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
-.blatt h2{font-size:34px;letter-spacing:-.02em;line-height:1.1}
+.blatt h2{font-size:34px;letter-spacing:-.025em;line-height:1.1}
 .blatt h3{font-size:20px;letter-spacing:-.01em;margin:34px 0 4px}
 .blatt .hilfe{color:#59616e;font-size:15px;margin-bottom:12px}
-.nacht .blatt .hilfe{color:#8b97a8}
-.taste{min-height:48px;border:0;border-radius:12px;background:#e2e6ec;color:inherit;padding:10px 18px;font-weight:600;margin:0 8px 8px 0}
-.taste:active{transform:scale(.98)}
+.nacht .blatt .hilfe,.abend .blatt .hilfe{color:#98a4b6}
+.taste{min-height:48px;border:0;border-radius:12px;background:#e2e6ec;color:inherit;padding:10px 18px;font-weight:600;margin:0 8px 8px 0;transition:transform .12s}
+.taste:active{transform:scale(.97)}
 .taste.voll{background:#0a4a9c;color:#fff}
-.nacht .taste{background:#232b36}.nacht .taste.voll{background:#1c4f93}
-.feldreihe{display:flex;align-items:center;margin-bottom:10px}
+.nacht .taste,.abend .taste{background:#232b36}.nacht .taste.voll,.abend .taste.voll{background:#1c4f93}
+.reihe{display:flex;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.reihe>span{flex:1 1 150px;font-weight:600}
 .blatt input[type=text],.blatt select{width:100%;min-height:48px;border:1px solid #c5ccd6;border-radius:12px;background:#fff;padding:10px 14px;font-size:17px}
-.nacht .blatt input[type=text],.nacht .blatt select{background:#161c25;border-color:#344052}
-.blatt select{width:auto}
+.nacht .blatt input[type=text],.nacht .blatt select,.abend .blatt input[type=text],.abend .blatt select{background:#161c25;border-color:#344052}
+.blatt select{width:auto;margin-right:8px}
 .treffer button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #dfe3e9;background:none;padding:13px 4px;min-height:48px}
-.nacht .treffer button{border-color:#232b36}
-.stufe{display:flex;align-items:center}
-.stufe b{min-width:110px;text-align:center;font-size:24px}
-.stufe .taste{width:56px;font-size:24px;padding:0;margin:0}
-.zielzeile{border-bottom:1px solid #dfe3e9;padding:12px 0}
-.nacht .zielzeile{border-color:#232b36}
-.zielzeile .taste{margin:0 0 0 10px;flex:none}
-.zielzeile small{font-size:15px;color:#59616e}.nacht .zielzeile small{color:#8b97a8}
+.nacht .treffer button,.abend .treffer button{border-color:#232b36}
+.stufe{display:flex;align-items:center;flex:none}
+.stufe b{min-width:92px;text-align:center;font-size:20px}
+.stufe .taste{width:52px;font-size:24px;padding:0;margin:0}
+.zielzeile{border-bottom:1px solid #dfe3e9;padding:14px 0 6px}
+.nacht .zielzeile,.abend .zielzeile{border-color:#232b36}
+.zielzeile .kopfz{display:flex;margin-bottom:6px}
+.zielzeile .kopfz .taste{margin:0 0 0 10px;flex:none}
+.zielzeile small{display:block;font-size:15px;color:#59616e;margin-bottom:10px}
+.nacht .zielzeile small,.abend .zielzeile small{color:#98a4b6}
 .schalter{display:flex;align-items:center;min-height:52px;font-weight:600;cursor:pointer}
 .schalter input{width:26px;height:26px;margin:0 14px 0 0;accent-color:#0a4a9c;flex:none}
+.meldung{border-bottom:1px solid #dfe3e9;padding:18px 0}
+.nacht .meldung,.abend .meldung{border-color:#232b36}
+.meldung h3{margin:8px 0 6px}
+.meldung p{white-space:pre-line;overflow-wrap:anywhere}
+.meldung .linie{margin-right:6px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 
 <div class="tafel">
+  <button class="warnung weg" id="warnung" aria-live="polite"></button>
   <section class="feld"><div class="in schieb">
-    <div class="kopf"><h1 id="halt">Stammheim</h1><div class="uhr" id="uhr"></div></div>
-    <div class="haupt">
-      <div class="zahl wort" id="zahl"><b id="n">...</b><span id="einheit"></span></div>
-      <div class="info">
-        <div class="wohin" id="wohin">Lade Abfahrten</div>
-        <p id="abfahrt"></p>
-        <p id="los" class="los"></p>
-        <p id="ausfall"></p>
-      </div>
-      <ul class="danach" id="danach"></ul>
-    </div>
-    <div class="gleis" id="gleis" aria-hidden="true"><div class="halt"></div></div>
+    <div class="kopf"><h1 id="halt">Zuhause</h1><div class="uhr" id="uhr"></div></div>
+    <div class="paar" id="paar"></div>
+    <div class="gleise" id="gleise" aria-hidden="true"></div>
   </div></section>
   <section class="ziele schieb" id="ziele"></section>
-  <div class="fuss schieb"><p id="stand"></p>
+  <div class="fuss1 schieb"><p id="stand">Lade Abfahrten</p>
     <button class="knopf" id="auf" aria-label="Einstellungen öffnen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
   </div>
 </div>
 
+<button class="schlaf weg" id="schlaf" aria-label="Tafel aufwecken"></button>
+
+<div class="blatt weg" id="meldungen"><div class="mitte">
+  <header><h2>Meldungen</h2><button class="taste voll" id="zu2" style="margin:0">Schließen</button></header>
+  <div id="meldliste"></div>
+  <p class="hilfe" style="margin-top:20px">Quelle: VVS. Angaben ohne Gewähr.</p>
+</div></div>
+
 <div class="blatt weg" id="blatt"><div class="mitte">
   <header><h2>Einstellungen</h2><button class="taste voll" id="zu" style="margin:0">Fertig</button></header>
 
-  <h3>Starthaltestelle</h3>
+  <h3>Anzeigezeit</h3>
+  <label class="schalter"><input type="checkbox" id="zeitan">Nur zu bestimmten Zeiten anzeigen</label>
+  <div id="zeitbox">
+    <div class="reihe"><span>Geht an um</span><div class="stufe" id="stufean"></div></div>
+    <div class="reihe"><span>Geht aus um</span><div class="stufe" id="stufeaus"></div></div>
+    <p class="hilfe">Außerhalb dieser Zeit ist die Tafel schwarz. Antippen weckt sie für zwei Minuten auf.</p>
+  </div>
+
+  <h3>Start</h3>
   <p class="hilfe">Gerade: <strong id="startname"></strong></p>
   <div id="schnell"></div>
   <input type="text" id="suchstart" placeholder="Andere Haltestelle suchen" autocomplete="off">
   <div class="treffer" id="trefferstart"></div>
 
-  <h3>Fußweg zur Haltestelle</h3>
-  <p class="hilfe">Ab 1 Minute zeigt die Tafel zusätzlich, wann du losgehen musst, und überspringt Bahnen, die du nicht mehr schaffst. Der Weg wird bei den Zielen mitgerechnet.</p>
-  <div class="stufe"><button class="taste" id="minus" aria-label="Eine Minute weniger">−</button><b id="fuss"></b><button class="taste" id="plus" aria-label="Eine Minute mehr">+</button></div>
+  <h3>Fußweg von zu Hause</h3>
+  <p class="hilfe">Mit Schuhe anziehen. Gilt für die Starthaltestelle, die oben eingestellt ist.</p>
+  <div class="reihe"><span>Zur Bahn</span><div class="stufe" id="stufebahn"></div></div>
+  <div class="reihe"><span>Zum Bus</span><div class="stufe" id="stufebus"></div></div>
 
   <h3>Ziele</h3>
-  <p class="hilfe">Bis zu vier. Der Name ist frei wählbar.</p>
+  <p class="hilfe">Bis zu vier. Unter „Los mit“ kannst du festlegen, mit welcher Linie es losgeht, zum Beispiel 412. Leer heißt: die schnellste Verbindung.</p>
   <div id="zielliste"></div>
   <div id="neuesziel" style="margin-top:14px"><input type="text" id="suchziel" placeholder="Haltestelle für neues Ziel suchen" autocomplete="off">
   <div class="treffer" id="trefferziel"></div></div>
 
-  <h3>Anzeige</h3>
-  <label class="schalter"><input type="checkbox" id="busse">Auch Busse oben anzeigen</label>
+  <h3>Bildschirm</h3>
   <label class="schalter"><input type="checkbox" id="nacht">Nachts abdunkeln</label>
-  <div class="feldreihe" id="nachtzeit">von&nbsp;<select id="von" aria-label="Abdunkeln ab"></select>&nbsp;bis&nbsp;<select id="bis" aria-label="Abdunkeln bis"></select></div>
+  <div class="reihe" id="nachtzeit">von&nbsp;<select id="von" aria-label="Abdunkeln ab"></select>bis&nbsp;<select id="bis" aria-label="Abdunkeln bis"></select></div>
   <button class="taste" id="vollbild">Vollbild einschalten</button>
   <p class="hilfe" id="wach" style="margin-top:8px"></p>
-  <p class="hilfe" style="margin-top:28px">Fahrplandaten: EFA-BW / MobiData BW (NVBW), Datenlizenz Deutschland Namensnennung 2.0. Angaben ohne Gewähr.</p>
+  <p class="hilfe" style="margin-top:28px">Fahrplandaten: EFA-BW / MobiData BW (NVBW), Datenlizenz Deutschland Namensnennung 2.0. Störungen: VVS. Angaben ohne Gewähr. Schrift: Inter (SIL Open Font License).</p>
 </div></div>
 
-<script>
-(function(){
-'use strict';
-/* ---------- Voreinstellung: hier stehen Start und Ziele ---------- */
-var VORGABE={
-  start:{id:'de:08111:100',name:'Stammheim'},
-  ziele:[
-    {name:'Zur Uni',id:'de:08118:5543',ort:'Ludwigsburg, Pädagogische Hochschule'},
-    {name:'Nach Gaisburg',id:'de:08111:79',ort:'Stuttgart, Gaisburg'}
-  ],
-  fuss:0,busse:false,nacht:true,von:22,bis:6
-};
-var SCHNELL=[{id:'de:08111:100',name:'Stammheim'},{id:'de:08118:1402',name:'Kornwestheim Bahnhof'}];
-/* Erst die offene Landes-Schnittstelle, als Ersatz die des VVS */
-var SERVER=['https://www.efa-bw.de/mobidata-bw/','https://www3.vvs.de/mngvvs/'];
-var VERSION='2026-12-28-1'; /* bei jeder Änderung hochzählen, dann laden offene Tafeln neu */
-var SPANNE=45; /* Minuten auf der Gleislinie */
-
-var $=function(i){return document.getElementById(i)};
-var S=lade(),abf=[],fahrten={},letzte=0,versuch=0,versatz=0,server=0,limit=40,fehler=false;
-
-function lade(){
-  var s=JSON.parse(JSON.stringify(VORGABE));
-  try{var g=JSON.parse(localStorage.getItem('abfahrt.v1'));if(g&&g.start&&g.ziele)for(var k in s)if(g[k]!==undefined)s[k]=g[k]}catch(e){}
-  return s;
-}
-function sichern(){try{localStorage.setItem('abfahrt.v1',JSON.stringify(S))}catch(e){}}
-
-/* ---------- Zeit: immer deutsche Zeit, egal wie das Tablet eingestellt ist ---------- */
-function jetzt(){return Date.now()+versatz}
-function berlin(ms){
-  var y=new Date(ms).getUTCFullYear();
-  function letzterSo(m){var d=new Date(Date.UTC(y,m+1,0,1));return +d-d.getUTCDay()*864e5}
-  return ms>=letzterSo(2)&&ms<letzterSo(9)?72e5:36e5;
-}
-function zz(n){return(n<10?'0':'')+n}
-function uhr(ms,sek){var d=new Date(ms+berlin(ms));return zz(d.getUTCHours())+':'+zz(d.getUTCMinutes())+(sek?':'+zz(d.getUTCSeconds()):'')}
-function stunde(ms){return new Date(ms+berlin(ms)).getUTCHours()}
-
-/* ---------- Abruf ---------- */
-function hole(pfad){
-  function eins(b){
-    return new Promise(function(ok,nein){
-      var t=setTimeout(function(){nein(new Error('Zeit abgelaufen'))},15000);
-      fetch(b+pfad).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(function(d){clearTimeout(t);ok(d)},function(e){clearTimeout(t);nein(e)});
-    });
-  }
-  return eins(SERVER[server]).catch(function(){
-    var andere=1-server;
-    return eins(SERVER[andere]).then(function(d){server=andere;return d});
-  });
-}
-function hatAusfall(o){return !!o.isCancelled||(o.realtimeStatus||[]).some(function(x){return /CANCEL/.test(x)})}
-function art(p){var c=p?p.class:-1;
-  if(c===1)return's';if(c===2||c===3||c===4)return'u';
-  if(c===5||c===6||c===7||c===10||c===11||c===19)return'b';return'z'}
-function kurz(z){return z.replace(/\s*\([^)]{5,}\)\s*$/,'')} /* „Ruhbank (Fernsehturm)“ wird „Ruhbank“ */
-function nummer(t){return t.number||t.disassembledName||(t.product&&t.product.name)||''}
-
-function holeAbfahrten(){
-  versuch=Date.now();var id=S.start.id;
-  return hole('XML_DM_REQUEST?outputFormat=rapidJSON&mode=direct&type_dm=any&name_dm='+encodeURIComponent(id)+'&useRealtime=1&limit='+limit).then(function(d){
-    if(id!==S.start.id)return;
-    if(!d.stopEvents&&!(d.locations||[]).length)throw new Error('leer');
-    var l=(d.stopEvents||[]).map(function(e){
-      var t=e.transportation||{},soll=Date.parse(e.departureTimePlanned),ist=e.departureTimeEstimated?Date.parse(e.departureTimeEstimated):0,m='';
-      (e.infos||[]).forEach(function(i){if(!m&&/high/i.test(i.priority||'')&&i.infoLinks&&i.infoLinks[0])m=i.infoLinks[0].subtitle||i.infoLinks[0].urlText||''});
-      var p=e.location&&e.location.properties||{};
-      return{nr:nummer(t),art:art(t.product),ziel:kurz((t.destination&&t.destination.name)||''),soll:soll,ist:ist,ab:ist||soll,aus:hatAusfall(e),
-        gleis:t.product&&/^(0|1|13|14|15|16)$/.test(t.product.class)?(p.platform||''):'',info:m};
-    }).filter(function(x){return x.soll&&(S.busse||x.art!=='b')}).sort(function(a,b){return a.ab-b.ab});
-    if(l.length<6&&limit<160&&(d.stopEvents||[]).length>=limit){limit*=2;return holeAbfahrten()}
-    abf=l;letzte=jetzt();fehler=false;zeichne();
-  }).catch(function(){fehler=true;zeichne()});
-}
-function holeFahrt(z){
-  var id=z.id,von=S.start.id;
-  return hole('XML_TRIP_REQUEST2?outputFormat=rapidJSON&type_origin=any&name_origin='+encodeURIComponent(von)+'&type_destination=any&name_destination='+encodeURIComponent(id)+'&useRealtime=1&calcNumberOfTrips=5&genC=0').then(function(d){
-    if(von!==S.start.id)return;
-    fahrten[id]=(d.journeys||[]).map(function(j){
-      var L=j.legs||[],ok=L.length>0,linien=[],vor=0;
-      function zeit(o,k){return Date.parse(o[k+'TimeEstimated']||o[k+'TimePlanned']||'')}
-      L.forEach(function(l){
-        var a=zeit(l.origin,'departure'),b=zeit(l.destination,'arrival'),t=l.transportation,p=t&&t.product;
-        if(hatAusfall(l)||hatAusfall(l.origin)||hatAusfall(l.destination)||(vor&&a<vor-30000))ok=false;
-        vor=b;
-        if(p&&p.class<99)linien.push({nr:nummer(t),art:art(p)});
-        else if(b-a>=4*60000)linien.push({fuss:Math.round((b-a)/60000)}); /* längere Fußwege zeigen */
-      });
-      if(!ok)return null;
-      return{ab:zeit(L[0].origin,'departure'),an:zeit(L[L.length-1].destination,'arrival'),linien:linien};
-    }).filter(function(f){return f&&f.ab&&f.an});
-    zeichne();
-  }).catch(function(){if(!fahrten[id])fahrten[id]=null;zeichne()});
-}
-function holeFahrten(){S.ziele.forEach(function(z,i){setTimeout(function(){holeFahrt(z)},i*700)})}
-function pruefeUhr(){
-  var t0=Date.now();
-  hole('XML_SYSTEMINFO_REQUEST?outputFormat=rapidJSON').then(function(d){
-    var s=d.serverInfo&&d.serverInfo.serverTime;if(!s)return;
-    var w=Date.parse(s+'Z'),echt=w-berlin(w-36e5),diff=echt-(t0+Date.now())/2;
-    versatz=Math.abs(diff)>20000?diff:0;zeichne();
-  }).catch(function(){});
-}
-
-/* ---------- Zeichnen ---------- */
-function text(el,t){if(el.textContent!==t)el.textContent=t}
-function bau(tag,kl,t){var e=document.createElement(tag);if(kl)e.className=kl;if(t!==undefined)e.textContent=t;return e}
-function schild(x){return bau('span','linie '+x.art,x.nr)}
-function minuten(ms){return Math.max(0,Math.floor(ms/60000))}
-function dauerText(min){return min<60?min+' Min':Math.floor(min/60)+' Std'+(min%60?' '+(min%60)+' Min':'')}
-var bild={};
-function wennNeu(k,s,f){if(bild[k]!==s){bild[k]=s;f()}}
-
-function grosseZahl(z,e,wort){
-  wennNeu('zahl',z+e,function(){
-    var n=$('n');n.textContent=z;$('einheit').textContent=e;$('zahl').className='zahl'+(wort?' wort':'');
-    n.classList.remove('neu');void n.offsetWidth;n.classList.add('neu');
-  });
-}
-function zeichne(){
-  var j=jetzt(),weg=S.fuss*60000,h=stunde(j);
-  document.documentElement.classList.toggle('nacht',S.nacht&&(S.von>S.bis?(h>=S.von||h<S.bis):(h>=S.von&&h<S.bis)));
-  text($('uhr'),uhr(j));text($('halt'),S.start.name);
-  var offen=abf.filter(function(x){return x.ab>j-15000}),
-      naechste=offen.filter(function(x){return !x.aus&&x.ab-weg>j-30000})[0];
-
-  if(naechste){
-    var m=minuten(naechste.ab-j);
-    if(m>=60)grosseZahl(uhr(naechste.ab),'',true);
-    else if(naechste.ab-j<45000)grosseZahl('Jetzt','',true);
-    else grosseZahl(String(Math.max(1,m)),'Min',false);
-    wennNeu('wohin',naechste.nr+naechste.art+naechste.ziel,function(){var w=$('wohin');w.textContent='';w.appendChild(schild(naechste));w.appendChild(document.createTextNode(naechste.ziel))});
-    var spaet=naechste.ist?Math.round((naechste.ist-naechste.soll)/60000):0;
-    wennNeu('abf',[naechste.ab,spaet,!!naechste.ist,m>=60?m:0].join(),function(){
-      var p=$('abfahrt');p.textContent=(m>=60?'in '+dauerText(m):'Abfahrt '+uhr(naechste.ab))+(naechste.gleis?', Gleis '+naechste.gleis:'')+' ';
-      if(spaet>0){p.appendChild(bau('span','spaet','+'+spaet+' Min'));p.appendChild(bau('span','leise',' geplant '+uhr(naechste.soll)))}
-      else p.appendChild(bau('span','leise',naechste.ist?'pünktlich':'laut Fahrplan'));
-    });
-    var gehen=naechste.ab-weg-j;
-    text($('los'),S.fuss?(gehen<60000?'Jetzt losgehen':'Losgehen in '+dauerText(minuten(gehen))):'');
-    var weggefallen=offen.filter(function(x){return x.aus&&x.ab<=naechste.ab+60000});
-    text($('ausfall'),weggefallen.length?weggefallen[0].nr+' um '+uhr(weggefallen[0].soll)+' fällt aus':'');
-  }else{
-    bild.abf=bild.wohin=null;$('abfahrt').textContent='';text($('los'),'');text($('ausfall'),'');
-    if(letzte&&!fehler){grosseZahl('–','',true);text($('wohin'),'Gerade keine Bahn');text($('abfahrt'),S.busse?'Hier fährt in nächster Zeit nichts.':'In den Einstellungen kannst du Busse dazunehmen.')}
-    else if(fehler){grosseZahl('–','',true);text($('wohin'),'Keine Verbindung');text($('abfahrt'),'Ist das WLAN an? Neuer Versuch alle 30 Sekunden.')}
-  }
-
-  var rest=offen.filter(function(x){return x!==naechste&&(!naechste||x.ab>=naechste.ab)}).slice(0,4);
-  wennNeu('danach',rest.map(function(x){return x.nr+x.ziel+x.ab+x.aus}).join('|'),function(){
-    var u=$('danach');u.textContent='';
-    rest.forEach(function(x){var li=bau('li',x.aus?'aus':'');li.appendChild(schild(x));li.appendChild(bau('span','ziel',x.ziel));li.appendChild(bau('span','zeit',x.aus?'fällt aus':uhr(x.ab)));u.appendChild(li)});
-  });
-  zeichneGleis(offen,j);
-  zeichneZiele(j,weg);
-
-  var stand=$('stand'),alt=letzte&&j-letzte>150000,hinweis=naechste&&naechste.info?naechste.nr+': '+naechste.info:'';
-  stand.className=(fehler&&alt)?'aus':hinweis?'stoerung':'';
-  text(stand,(fehler&&alt)?'Offline seit '+uhr(letzte)+', Zeiten ohne Live-Daten':!letzte?'':hinweis?hinweis+' (Stand '+uhr(letzte)+')':'Live, Stand '+uhr(letzte,true));
-}
-
-var bahnen={};
-function zeichneGleis(offen,j){
-  var g=$('gleis'),b=g.clientWidth;
-  if(bild.breite!==b){
-    bild.breite=b;Array.prototype.forEach.call(g.querySelectorAll('.marke'),function(e){g.removeChild(e)});
-    [0,10,20,30,40].forEach(function(m){var e=bau('span','marke',m?m+' Min':'Jetzt');e.style.left=(m/SPANNE*100)+'%';if(!m)e.style.transform='none';g.appendChild(e)});
-  }
-  var da={},ende=[-1e9,-1e9];
-  offen.forEach(function(x){
-    var min=(x.ab-j)/60000;if(x.aus||min>SPANNE)return;
-    var k=x.nr+x.ziel+x.soll,px=Math.max(0,min)/SPANNE*b,e=bahnen[k];
-    if(!e){e=bahnen[k]=bau('div','bahn');e.appendChild(schild(x));g.appendChild(e)}
-    var reihe=px-ende[0]>=e.offsetWidth+6||ende[0]<=ende[1]?0:1;ende[reihe]=px;
-    e.className='bahn'+(reihe?' oben':'');e.style.transform='translateX('+px.toFixed(1)+'px)';da[k]=1;
-  });
-  Object.keys(bahnen).forEach(function(k){if(!da[k]){g.removeChild(bahnen[k]);delete bahnen[k]}});
-}
-
-function zeichneZiele(j,weg){
-  var box=$('ziele'),alle=S.ziele.map(function(z){
-    var f=fahrten[z.id],o={name:z.name,z:z};
-    if(f===undefined){o.leer='Suche Verbindung';return o}
-    if(!f){o.leer='Keine Verbindung zum Fahrplan';return o}
-    var gut=f.filter(function(x){return x.ab-weg>j-30000}).sort(function(a,b){return a.an-b.an||b.ab-a.ab});
-    if(!gut.length){o.leer='Suche neue Verbindung';return o}
-    o.f=gut[0];o.d=gut.filter(function(x){return x.ab>gut[0].ab})[0];
-    o.in=Math.floor((o.f.ab-weg-j)/60000);o.w=S.fuss;
-    return o;
-  });
-  wennNeu('ziele',JSON.stringify(alle),function(){
-    box.textContent='';box.className='ziele schieb n'+alle.length;
-    alle.forEach(function(o){
-      var d=bau('div','fahrt'),l=bau('div','dauer'),r=bau('div','weg2');
-      l.appendChild(bau('h2','',o.name));
-      if(o.f){
-        var min=Math.round((o.f.an-o.f.ab)/60000)+o.w;
-        l.appendChild(bau('b','',String(min)));l.appendChild(bau('span','','Min'));
-        var k=bau('div','kette');o.f.linien.forEach(function(x,i){if(i)k.appendChild(bau('i','','›'));k.appendChild(x.fuss?bau('span','zufuss',x.fuss+' Min zu Fuß'):schild(x))});r.appendChild(k);
-        var p=bau('p');p.appendChild(bau('strong','',(o.w?(o.in<1?'Jetzt losgehen':'Losgehen in '+dauerText(o.in)):(o.in<1?'Fährt jetzt':'Fährt in '+dauerText(o.in)))));p.appendChild(document.createTextNode(', da um '+uhr(o.f.an)));r.appendChild(p);
-        if(o.d)r.appendChild(bau('p','leise danach2','Danach '+uhr(o.d.ab)+', da um '+uhr(o.d.an)));
-      }else r.appendChild(bau('p','leise',o.leer));
-      d.appendChild(l);d.appendChild(r);box.appendChild(d);
-    });
-  });
-}
-
-/* ---------- Einstellungen ---------- */
-function einst(){
-  $('startname').textContent=S.start.name;
-  var s=$('schnell');s.textContent='';
-  SCHNELL.forEach(function(x){var b=bau('button','taste'+(x.id===S.start.id?' voll':''),x.name);b.onclick=function(){start(x)};s.appendChild(b)});
-  $('fuss').textContent=S.fuss?S.fuss+' Min':'Aus';
-  $('busse').checked=S.busse;$('nacht').checked=S.nacht;$('von').value=S.von;$('bis').value=S.bis;
-  $('nachtzeit').classList.toggle('weg',!S.nacht);
-  var l=$('zielliste');l.textContent='';
-  S.ziele.forEach(function(z,i){
-    var d=bau('div','zielzeile'),r=bau('div','feldreihe'),n=bau('input');n.type='text';n.value=z.name;n.maxLength=24;n.setAttribute('aria-label','Name für '+z.ort);
-    n.oninput=function(){z.name=n.value;sichern();zeichne()};
-    var w=bau('button','taste','Entfernen');w.onclick=function(){S.ziele.splice(i,1);sichern();einst();zeichne()};
-    r.style.marginBottom='4px';r.appendChild(n);r.appendChild(w);d.appendChild(r);d.appendChild(bau('small','',z.ort));l.appendChild(d);
-  });
-  $('neuesziel').classList.toggle('weg',S.ziele.length>=4);
-}
-function start(x){
-  S.start={id:x.id,name:x.name};sichern();abf=[];fahrten={};letzte=0;limit=40;bild.zahl=null;
-  $('suchstart').value='';$('trefferstart').textContent='';einst();
-  $('wohin').textContent='Lade Abfahrten';zeichne();holeAbfahrten();holeFahrten();
-}
-function suche(feld,liste,wahl){
-  var t=0,lauf=0;
-  $(feld).oninput=function(){
-    var q=this.value.trim(),nr=++lauf,box=$(liste);clearTimeout(t);
-    if(q.length<3){box.textContent='';return}
-    t=setTimeout(function(){
-      hole('XML_STOPFINDER_REQUEST?outputFormat=rapidJSON&type_sf=any&anyObjFilter_sf=2&name_sf='+encodeURIComponent(q)).then(function(d){
-        if(nr!==lauf)return;box.textContent='';
-        var l=(d.locations||[]).filter(function(x){return x.type==='stop'}).sort(function(a,b){return(b.matchQuality||0)-(a.matchQuality||0)}).slice(0,6);
-        if(!l.length)box.appendChild(bau('p','hilfe','Keine Haltestelle gefunden.'));
-        l.forEach(function(x){var b=bau('button','',x.name);b.onclick=function(){box.textContent='';$(feld).value='';wahl(x)};box.appendChild(b)});
-      }).catch(function(){if(nr===lauf)box.textContent='Suche gerade nicht möglich. Ist das WLAN an?'});
-    },350);
-  };
-}
-suche('suchstart','trefferstart',function(x){start({id:x.id,name:x.disassembledName||x.name})});
-suche('suchziel','trefferziel',function(x){var z={name:'Nach '+(x.disassembledName||x.name),id:x.id,ort:x.name};z.name=z.name.slice(0,24);S.ziele.push(z);sichern();einst();zeichne();holeFahrt(z)});
-for(var i=0;i<24;i++)['von','bis'].forEach(function(k){var o=bau('option','',zz(i)+':00');o.value=i;$(k).appendChild(o)});
-$('minus').onclick=function(){S.fuss=Math.max(0,S.fuss-1);sichern();einst();zeichne()};
-$('plus').onclick=function(){S.fuss=Math.min(30,S.fuss+1);sichern();einst();zeichne()};
-$('busse').onchange=function(){S.busse=this.checked;sichern();limit=40;holeAbfahrten()};
-$('nacht').onchange=function(){S.nacht=this.checked;sichern();einst();zeichne()};
-$('von').onchange=$('bis').onchange=function(){S[this.id]=+this.value;sichern();zeichne()};
-$('auf').onclick=function(){einst();$('blatt').classList.remove('weg');wachText()};
-$('zu').onclick=function(){$('blatt').classList.add('weg')};
-$('vollbild').onclick=function(){
-  var e=document.documentElement,an=document.fullscreenElement||document.webkitFullscreenElement;
-  try{var r=an?(document.exitFullscreen||document.webkitExitFullscreen).call(document):(e.requestFullscreen||e.webkitRequestFullscreen).call(e);if(r&&r.catch)r.catch(function(){})}catch(x){}
-};
-function vb(){text($('vollbild'),document.fullscreenElement||document.webkitFullscreenElement?'Vollbild ausschalten':'Vollbild einschalten')}
-document.addEventListener('fullscreenchange',vb);document.addEventListener('webkitfullscreenchange',vb);
-
-/* ---------- Bildschirm anlassen ---------- */
-var sperre=null;
-function wach(){
-  if(sperre||document.hidden||!navigator.wakeLock)return;
-  navigator.wakeLock.request('screen').then(function(s){sperre=s;s.addEventListener('release',function(){sperre=null;wachText()});wachText()}).catch(function(){wachText()});
-}
-function wachText(){text($('wach'),sperre?'Der Bildschirm bleibt an, solange diese Seite offen ist.':'Diese Seite kann den Bildschirm hier nicht selbst anlassen. Stelle das in den Android-Einstellungen oder in der Kiosk-App ein.')}
-document.addEventListener('click',wach);
-
-/* ---------- Takt ---------- */
-var fahrtZeit=0,uhrZeit=0,neuZeit=Date.now();
-function pruefeVersion(){ /* neue Fassung der Webseite von selbst laden */
-  if(!/^http/.test(location.protocol))return;
-  fetch('index.html?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
-    var m=t.match(/VERSION='([^']+)'/);
-    if(m&&m[1]!==VERSION&&$('blatt').classList.contains('weg'))location.reload();
-  }).catch(function(){});
-}
-function alles(){holeAbfahrten();holeFahrten();fahrtZeit=Date.now();wach()}
-document.addEventListener('visibilitychange',function(){if(!document.hidden)alles()});
-window.addEventListener('online',alles);
-window.addEventListener('resize',zeichne);
-setInterval(function(){
-  if(document.hidden)return;
-  zeichne();var t=Date.now();
-  if(t-versuch>30000)holeAbfahrten();
-  if(t-fahrtZeit>120000){fahrtZeit=t;holeFahrten()}
-  if(t-uhrZeit>36e5){uhrZeit=t;pruefeUhr()}
-  if(t-neuZeit>18e5){neuZeit=t;pruefeVersion()}
-  /* winzige Verschiebung gegen Einbrennen */
-  var s=Math.floor(t/180000)%4,v='translate('+(s%2?2:0)+'px,'+(s>1?2:0)+'px)';
-  if(bild.v!==v){bild.v=v;Array.prototype.forEach.call(document.querySelectorAll('.schieb'),function(e){e.style.transform=v})}
-},1000);
-zeichne();uhrZeit=Date.now();pruefeUhr();alles();
-})();
-</script>
+<!-- VERSION='2026-12-28-2' bei jeder Änderung hier und in tafel.js hochzählen -->
+<script src="tafel.js?2026-12-28-2"></script>
 </body>
 </html>
