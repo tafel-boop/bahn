@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 
-var VERSION='2026-12-28-8';
+var VERSION='2026-12-28-9';
 
 /* ---------- Voreinstellungen ---------- */
 var VORGABE={
@@ -341,7 +341,8 @@ function zeichne(){
   zeichneKarten(K,j);
   var w=warnungen(j),beimZiel=zeichneZiele(j);
   zeichneWarnung(w,j);
-  w.hinweis=w.hinweis.filter(function(x){return !beimZiel[x.id]}); /* steht schon beim Ziel */
+  /* unten nur, was nicht schon beim Ziel steht und kein monatelanger Dauerzustand ist; Antippen zeigt alles */
+  w.hinweis=w.hinweis.filter(function(x){return !beimZiel[x.id]&&x.bis<j+21*864e5});
   var alt=letzte&&j-letzte>150000,st=$('stand');
   if(fehler&&(alt||!letzte)){st.className='aus';bild.stand=null;text(st,letzte?'Offline seit '+uhr(letzte)+', Zeiten ohne Live-Daten':'Keine Verbindung. Ist das WLAN an? Neuer Versuch alle 30 Sekunden.')}
   else if(letzte){
