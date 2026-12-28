@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 
-var VERSION='2026-12-28-9';
+var VERSION='2026-12-28-10';
 
 /* ---------- Voreinstellungen ---------- */
 var VORGABE={
@@ -34,7 +34,7 @@ var TAKT={abfahrten:30000,fahrten:60000,stoerung:120000,uhr:36e5,version:6e5};
 
 /* ---------- Zustand ---------- */
 var $=function(i){return document.getElementById(i)};
-var letzteAkut='',S=lade(),abf=null,fahrten={},ausfaelle={},meldungen=null,bekannt={},meldFehler=false,letzte=0,versatz=0,server=0,limit=40,fehler=false,wachBis=0,bild={},zuletzt={};
+var letzteAkut='',gewechselt=0,S=lade(),abf=null,fahrten={},ausfaelle={},meldungen=null,bekannt={},meldFehler=false,letzte=0,versatz=0,server=0,limit=40,fehler=false,wachBis=0,bild={},zuletzt={};
 
 function lade(){
   var s=JSON.parse(JSON.stringify(VORGABE)),g=null,alt=null;
@@ -68,9 +68,10 @@ function eins(b,pfad,dauer){
   });
 }
 function hole(pfad){
+  if(server&&Date.now()-gewechselt>3e5)server=0; /* nach 5 Minuten wieder den ersten Server versuchen, damit alle Geräte dasselbe zeigen */
   return eins(SERVER[server],pfad).catch(function(){
     var a=1-server;
-    return eins(SERVER[a],pfad).then(function(d){server=a;return d});
+    return eins(SERVER[a],pfad).then(function(d){server=a;gewechselt=Date.now();return d});
   });
 }
 function hatAusfall(o){return !!o.isCancelled||(o.realtimeStatus||[]).some(function(x){return /CANCEL/.test(x)})}
@@ -78,7 +79,11 @@ function art(p){var c=p?p.class:-1;
   if(c===1)return's';if(c===2||c===3||c===4)return'u';
   if(c===5||c===6||c===7||c===10||c===11||c===19)return'b';return'z'}
 function kurz(z){return z.replace(/\s*\([^)]{5,}\)\s*$/,'')} /* „Ruhbank (Fernsehturm)“ wird „Ruhbank“ */
-function nummer(t){return t.number||t.disassembledName||(t.product&&t.product.name)||''}
+/* Der VVS nennt Bahnen, die unterwegs die Linie wechseln, nur „U“; der richtige Name (U15) steht dann in disassembledName */
+function nummer(t){
+  var n=t.number||'',d=t.disassembledName||'';
+  return !/\d/.test(n)&&/\d/.test(d)?d:n||d||(t.product&&t.product.name)||'';
+}
 
 function holeAbfahrten(){
   zuletzt.abfahrten=Date.now();var id=S.start.id;

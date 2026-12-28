@@ -30,6 +30,8 @@
 /* mit Störung beim Ziel braucht der untere Teil mehr Platz */
 @media (orientation:landscape){.zwarnt{--u:.92vh}.zwarnt.warnt{--u:.86vh}}
 @media (orientation:portrait){.zwarnt{--u:.6vh}.zwarnt.warnt{--u:.56vh}}
+/* niedrige Bildschirme (kleines Tablet mit Browserleiste) */
+@media (orientation:landscape) and (max-height:560px){:root{--u:.93vh}.warnt{--u:.86vh}.zwarnt{--u:.85vh}.zwarnt.warnt{--u:.79vh}}
 @media (max-height:480px){:root,.warnt,.zwarnt,.zwarnt.warnt{--u:5.6px}}
 *{box-sizing:border-box;margin:0;min-width:0}
 html,body{height:100%}
@@ -270,7 +272,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <p class="hilfe" style="margin-top:28px">Fahrplandaten: EFA-BW / MobiData BW (NVBW), Datenlizenz Deutschland Namensnennung 2.0. Störungen: VVS. Angaben ohne Gewähr. Schrift: Inter (SIL Open Font License).</p>
 </div></div>
 
-<!-- VERSION='2026-12-28-9' bei jeder Änderung hier und in tafel.js hochzählen -->
-<script src="tafel.js?2026-12-28-9"></script>
+<!-- VERSION='2026-12-28-10' bei jeder Änderung hier und in tafel.js hochzählen -->
+<script src="tafel.js?2026-12-28-10"></script>
 </body>
 </html>
