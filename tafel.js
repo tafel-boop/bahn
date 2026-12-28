@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 
-var VERSION='2026-12-28-6';
+var VERSION='2026-12-28-7';
 
 /* ---------- Voreinstellungen ---------- */
 var VORGABE={
@@ -288,7 +288,7 @@ function zeichneKarten(K,j){
       var w=c.querySelector('.wohin');w.textContent='';if(kopf)w.appendChild(schild(kopf));w.appendChild(bau('em','',k.titel?'Richtung '+k.titel:k.wohin||(kopf&&kopf.ziel)||''))});
     if(n){
       var m=minuten(n.ab-j);
-      if(m>=60)zahl=uhr(n.ab);else if(n.ab-j<45000)zahl='Jetzt';else{zahl=String(Math.max(1,m));einheit='Min';wort=false}
+      if(m>=100)zahl=uhr(n.ab);else{zahl=String(m);einheit='Min';wort=false}
       /* hervorgehoben ist die Fahrt, für die sich das Losgehen lohnt */
       var wahl=a&&a.farbe==='rot'&&d?d:n;
       zeilen=offen.slice(0,3).map(function(x){

@@ -67,15 +67,16 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .wohin{display:flex;align-items:center;max-width:100%;font-size:calc(4*var(--u));font-weight:550;letter-spacing:-.02em;line-height:1.2}
 .wohin .linie{margin-right:.55em;flex:none}
 .wohin em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mitte1{display:flex;align-items:flex-end;margin:calc(4*var(--u)) 0 calc(4.4*var(--u))}
-.zahl{flex:none;display:flex;align-items:baseline;margin-right:calc(4.5*var(--u))}
+/* feste Höhe und feste Breiten, damit links und rechts immer genau gleich sitzen */
+.mitte1{display:flex;align-items:flex-end;height:calc(18.5*var(--u));margin:calc(4*var(--u)) 0 calc(4.4*var(--u))}
+.zahl{flex:none;display:flex;align-items:baseline;width:calc(39*var(--u));margin-right:calc(2.5*var(--u))}
 .zahl b{font-size:calc(25*var(--u));line-height:.74;font-weight:700;letter-spacing:-.06em;padding-right:.05em;display:inline-block}
 .zahl span{font-size:calc(4.2*var(--u));font-weight:600;letter-spacing:-.02em}
 .zahl.wort b{font-size:calc(14*var(--u));line-height:.8}
 .neu{animation:neu .32s ease-out}
 @keyframes neu{from{opacity:0;transform:translateY(.09em)}to{opacity:1;transform:none}}
 /* die nächsten drei Abfahrten untereinander */
-.info{list-style:none;padding:0;font-size:calc(3.1*var(--u));line-height:1.62;color:var(--feldleise);margin-bottom:calc(-1*var(--u));font-variant-numeric:tabular-nums}
+.info{list-style:none;padding:0;min-height:calc(15.1*var(--u));font-size:calc(3.1*var(--u));line-height:1.62;color:var(--feldleise);margin-bottom:calc(-1*var(--u));font-variant-numeric:tabular-nums}
 .info li{white-space:nowrap}
 .info li.wahl{color:var(--feldtext);font-weight:650}
 .info li.aus{text-decoration:line-through}
@@ -83,7 +84,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .info span{padding-left:.7em;font-weight:450;font-size:.86em}
 
 /* Lohnt sich das Losgehen noch? Neutraler Knopf in der Form der Linienschilder, vorne ein farbiger Punkt */
-.ampel{display:inline-flex;align-items:center;border-radius:calc(1.25*var(--u));padding:.5em .85em .5em .7em;font-size:calc(3.5*var(--u));font-weight:600;letter-spacing:-.015em;line-height:1.2;white-space:nowrap;background:var(--knopf);color:var(--knopftext)}
+.ampel{display:inline-flex;align-items:center;border-radius:calc(1.25*var(--u));width:15.6em;max-width:100%;padding:.5em .85em .5em .7em;font-size:calc(3.5*var(--u));font-weight:600;letter-spacing:-.015em;line-height:1.2;white-space:nowrap;background:var(--knopf);color:var(--knopftext)}
 .ampel::before{content:"";flex:none;width:.92em;height:.92em;border-radius:50%;margin-right:.55em;background:currentColor;transition:background-color .4s}
 .ampel.gruen::before{background:#16a34a}
 .ampel.gelb::before{background:#ffd000}
@@ -121,8 +122,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   .kopf,.karte,.warnung{padding-left:calc(5*var(--u));padding-right:calc(5*var(--u))}
   .karte{padding-right:calc(1.5*var(--u))}
   .wohin{font-size:calc(3.6*var(--u))}
-  .mitte1{display:block;margin-top:calc(5*var(--u))}
-  .zahl{margin:0 0 calc(5*var(--u))}
+  .mitte1{display:block;height:auto;margin-top:calc(5*var(--u))}
+  .zahl{width:auto;height:calc(22.2*var(--u));align-items:flex-end;margin:0 0 calc(5*var(--u))}
   .zahl b{font-size:calc(30*var(--u))}
   .ampel{font-size:calc(2.75*var(--u))}
   .ziele,.ziele.n2,.ziele.n3,.ziele.n4{grid-template-columns:minmax(0,1fr);row-gap:calc(4*var(--u));padding:calc(4.6*var(--u)) calc(5*var(--u)) calc(3*var(--u))}
@@ -136,6 +137,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   .karte{padding-left:20px;padding-right:6px}
   .fuss1{padding-right:8px}
   .zahl b{font-size:calc(20*var(--u))}
+  .zahl{height:calc(14.8*var(--u))}
+  .info{min-height:calc(10.7*var(--u))}
   .wohin{display:block;font-size:calc(2.9*var(--u))}
   .wohin em{display:block;margin-top:.4em}
   .ampel{font-size:calc(1.72*var(--u));padding:.6em .7em .6em .6em;border-radius:8px}
@@ -190,7 +193,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .nacht .eintrag,.abend .eintrag{border-color:#232b36}
 .eintrag b{min-width:120px;font-weight:650;font-variant-numeric:tabular-nums}
 .eintrag .rest{flex:1 1 200px}
-.eintrag .ampel{font-size:15px;padding:.4em .75em .4em .6em}
+.eintrag .ampel{width:auto;font-size:15px;padding:.4em .75em .4em .6em}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -252,7 +255,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <p class="hilfe" style="margin-top:28px">Fahrplandaten: EFA-BW / MobiData BW (NVBW), Datenlizenz Deutschland Namensnennung 2.0. Störungen: VVS. Angaben ohne Gewähr. Schrift: Inter (SIL Open Font License).</p>
 </div></div>
 
-<!-- VERSION='2026-12-28-6' bei jeder Änderung hier und in tafel.js hochzählen -->
-<script src="tafel.js?2026-12-28-6"></script>
+<!-- VERSION='2026-12-28-7' bei jeder Änderung hier und in tafel.js hochzählen -->
+<script src="tafel.js?2026-12-28-7"></script>
 </body>
 </html>
