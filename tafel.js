@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 
-var VERSION='2026-12-28-5';
+var VERSION='2026-12-28-6';
 
 /* ---------- Voreinstellungen ---------- */
 var VORGABE={
@@ -257,14 +257,14 @@ function zeichne(){
   }
 }
 
-/* Ampel: grün = noch Zeit, gelb = jetzt los (oder beeilen), rot = lohnt sich nicht mehr */
+/* Ampel, jede Aussage hat ihre eigene Farbe: grün = noch Zeit, gelb = jetzt los, orange = nur mit Beeilen, rot = lohnt sich nicht mehr */
 function ampel(x,j){
   var f=fuss(x.art);if(!f)return null;
   var luft=x.ab-f*60000-j;
   if(luft>=36e5)return{farbe:'gruen',text:'Los um '+uhr(j+luft)};
   if(luft>=2*60000)return{farbe:'gruen',text:'Noch Zeit, los in '+minuten(luft)+' Min'};
   if(luft>=-20000)return{farbe:'gelb',text:'Jetzt los, passt genau'};
-  if(luft>=-S.eile*60000)return{farbe:'gelb',text:'Nur wenn du schnell bist'};
+  if(luft>=-S.eile*60000)return{farbe:'orange',text:'Nur wenn du schnell bist'};
   return{farbe:'rot',text:'Lohnt sich nicht mehr'};
 }
 function zeichneKarten(K,j){

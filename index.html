@@ -86,9 +86,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .ampel{display:inline-flex;align-items:center;border-radius:calc(1.25*var(--u));padding:.5em .85em .5em .7em;font-size:calc(3.5*var(--u));font-weight:600;letter-spacing:-.015em;line-height:1.2;white-space:nowrap;background:var(--knopf);color:var(--knopftext)}
 .ampel::before{content:"";flex:none;width:.92em;height:.92em;border-radius:50%;margin-right:.55em;background:currentColor;transition:background-color .4s}
 .ampel.gruen::before{background:#16a34a}
-.ampel.gelb::before{background:#ffc107}
-.ampel.rot::before{background:#e2001a}
-.nacht .ampel.gruen::before{background:#2b8a52}.nacht .ampel.gelb::before{background:#b98d13}.nacht .ampel.rot::before{background:#b0202c}
+.ampel.gelb::before{background:#ffd000}
+.ampel.orange::before{background:#ff7a00}
+.ampel.rot::before{background:#d0021b}
+.nacht .ampel.gruen::before{background:#2b8a52}.nacht .ampel.gelb::before{background:#c2a012}.nacht .ampel.orange::before{background:#b8590a}.nacht .ampel.rot::before{background:#b0202c}
 .eintrag .ampel{background:#e6e9ee;color:#14171c;border-radius:8px}
 .nacht .eintrag .ampel,.abend .eintrag .ampel{background:#232b36;color:#dfe5ee}
 
@@ -251,7 +252,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <p class="hilfe" style="margin-top:28px">Fahrplandaten: EFA-BW / MobiData BW (NVBW), Datenlizenz Deutschland Namensnennung 2.0. Störungen: VVS. Angaben ohne Gewähr. Schrift: Inter (SIL Open Font License).</p>
 </div></div>
 
-<!-- VERSION='2026-12-28-5' bei jeder Änderung hier und in tafel.js hochzählen -->
-<script src="tafel.js?2026-12-28-5"></script>
+<!-- VERSION='2026-12-28-6' bei jeder Änderung hier und in tafel.js hochzählen -->
+<script src="tafel.js?2026-12-28-6"></script>
 </body>
 </html>
