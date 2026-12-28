@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 
-var VERSION='2026-12-28-12';
+var VERSION='2026-12-28-13';
 
 /* ---------- Voreinstellungen ---------- */
 var VORGABE={
@@ -17,6 +17,8 @@ var VORGABE={
   zeitan:true,an:480,aus:1260,                   /* 8:00 bis 21:00, in Minuten seit Mitternacht */
   nacht:true,von:22,bis:6
 };
+/* Ausnahme für einen einzelnen Tag: an diesem Datum bleibt die Tafel länger an, danach gilt wieder die normale Zeit */
+var AUSNAHME={tag:'2026-12-28',aus:1380};
 /* Welche beiden Fahrten oben groß stehen */
 var NORD=/Backnang|Marbach|Bietigheim|Ludwigsburg|Benningen|Freiberg/;
 var ORTE={
@@ -340,7 +342,8 @@ function wennNeu(k,s,f){if(bild[k]!==s){bild[k]=s;f()}}
 function zeichne(){
   var j=jetzt(),m=tagMin(j),R=document.documentElement,nacht=S.nacht&&im(m,S.von*60,S.bis*60),h=sonne(j);
   R.classList.toggle('nacht',nacht);R.classList.toggle('abend',!nacht&&h<-4);
-  var schlaeft=S.zeitan&&!im(m,S.an,S.aus)&&Date.now()>wachBis;
+  var laenger=ort(j).toISOString().slice(0,10)===AUSNAHME.tag&&S.aus>S.an&&m>=S.an&&m<AUSNAHME.aus;
+  var schlaeft=S.zeitan&&!im(m,S.an,S.aus)&&!laenger&&Date.now()>wachBis;
   $('schlaf').classList.toggle('weg',!schlaeft);
 
   var o=ORTE[S.start.id];
