@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 
-var VERSION='2026-12-28-11';
+var VERSION='2026-12-28-12';
 
 /* ---------- Voreinstellungen ---------- */
 var VORGABE={
@@ -114,7 +114,7 @@ function leseFahrt(j){
     if(p&&p.class<99){
       var x={nr:nummer(t),art:art(p)},g=(l.hints||[]).filter(function(h){return h.type==='RTIncidentCall'&&h.content})[0];linien.push(x);
       var halte={};[l.origin,l.destination].concat(l.stopSequence||[]).forEach(function(h){halte[haltId(h.parent&&h.parent.type==='stop'?h.parent.id:h.id)]=1});
-      teile.push({linie:x,ab:a,soll:zeit(l.origin,'departure',1),spaet:Math.round(Math.max(a-zeit(l.origin,'departure',1),b-zeit(l.destination,'arrival',1))/60000),aus:aus,
+      teile.push({linie:x,ab:a,an:b,soll:zeit(l.origin,'departure',1),spaet:Math.round(Math.max(a-zeit(l.origin,'departure',1),b-zeit(l.destination,'arrival',1))/60000),aus:aus,
         grund:g?klartext(g.content):'',ids:(l.infos||[]).map(function(i){return emsId(i.id)}),halte:halte});
       (l.infos||[]).forEach(function(i){merkeInfo(i,x)});
     }else if(b-a>=4*60000)linien.push({fuss:Math.round((b-a)/60000)}); /* längere Fußwege zeigen */
@@ -245,11 +245,17 @@ function karten(){
     var k=x.nr+'|'+x.ziel;if(gr.length<2&&gr.indexOf(k)<0)gr.push(k)});
   return gr.map(function(k){return{schluessel:k,linie:k.split('|')[0],passt:function(x){return x.nr+'|'+x.ziel===k}}});
 }
+/* Bewertet wird die Ankunft, aber jedes Umsteigen zählt wie 3 Minuten und ein Umstieg unter 3 Minuten wie 5 Minuten extra.
+   So gewinnt die einfache, sichere Fahrt, und alle Geräte entscheiden gleich */
+function muehe(f){
+  var t=f.teile,m=f.an+(t.length-1)*18e4;
+  for(var i=1;i<t.length;i++)if(t[i].ab-t[i-1].an<18e4)return m+3e5;
+  return m;
+}
 function besteFahrten(z,j){
   var f=fahrten[z.id];if(!f)return f;
   var gut=f.filter(function(x){return x.ab-fuss(x.erste.art)*60000>j-30000});
-  function nachAnkunft(a,b){return a.an-b.an||b.ab-a.ab}
-  gut.sort(nachAnkunft);
+  gut.sort(function(a,b){return muehe(a)-muehe(b)||b.ab-a.ab});
   /* Stammlinie bevorzugen, außer sie ist gestört oder man käme damit über eine halbe Stunde später an */
   if(z.linie&&!gestoert(z.linie,j)){var g=gut.filter(function(x){return x.erste.nr===z.linie});if(g.length&&g[0].an-gut[0].an<=30*60000)gut=g}
   return gut;
