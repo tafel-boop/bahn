@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 
-var VERSION='2026-12-28-4';
+var VERSION='2026-12-28-5';
 
 /* ---------- Voreinstellungen ---------- */
 var VORGABE={
@@ -204,29 +204,15 @@ function warnungen(j){
   return{rot:rot,hinweis:hinweis,linien:Object.keys(meine)};
 }
 
-/* ---------- Himmel: Farbe nach dem echten Sonnenstand in Stuttgart ---------- */
+/* ---------- Sonnenstand in Stuttgart: nach Sonnenuntergang wird der untere Teil dunkel ---------- */
 function sonne(ms){
   var r=Math.PI/180,d=ms/864e5-10957.5,g=(357.529+.98560028*d)*r,q=280.459+.98564736*d,L=(q+1.915*Math.sin(g)+.02*Math.sin(2*g))*r,e=23.439*r;
   var ra=Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L)),de=Math.asin(Math.sin(e)*Math.sin(L)),H=((18.697374558+24.06570982441908*d)*15+9.16)*r-ra,b=48.85*r;
   return Math.asin(Math.sin(b)*Math.sin(de)+Math.cos(b)*Math.cos(de)*Math.cos(H))/r;
 }
-/* je Verkehrsmittel eine Farbe: Sonne tief unter dem Horizont, Dämmerung, Sonne hoch */
-var FARBEN={
-  u:[[-8,[17,50,122]],[2,[18,78,178]],[10,[10,92,198]]],
-  b:[[-8,[126,24,22]],[2,[174,32,28]],[10,[200,38,30]]],
-  s:[[-8,[14,70,36]],[2,[20,102,50]],[10,[24,122,56]]],
-  z:[[-8,[30,34,42]],[2,[44,50,60]],[10,[52,58,70]]]
-};
-var NACHT={u:'rgb(3,12,34)',b:'rgb(36,7,6)',s:'rgb(3,24,11)',z:'rgb(10,12,16)'};
-function himmel(art,h,nacht){
-  if(nacht)return NACHT[art];
-  var F=FARBEN[art],i=0;
-  if(h<=F[0][0])return'rgb('+F[0][1]+')';
-  while(i<F.length-1&&h>F[i+1][0])i++;
-  if(i===F.length-1)return'rgb('+F[i][1]+')';
-  var a=F[i],b=F[i+1],t=(h-a[0])/(b[0]-a[0]);
-  return'rgb('+a[1].map(function(v,k){return Math.round(v+(b[1][k]-v)*t)})+')';
-}
+/* je Verkehrsmittel eine Farbe; Bus = Rot des VVS */
+var FARBEN={u:'#0a5cc6',b:'#e2001a',s:'#187a38',z:'#343a46'};
+var NACHT={u:'#030c22',b:'#2a0307',s:'#03180b',z:'#0a0c10'};
 function kartenArt(k){
   if(k.linie)return/^U/.test(k.linie)?'u':/^S\d/.test(k.linie)?'s':/^[\dNX]/.test(k.linie)?'b':'z';
   var x=(abf||[]).filter(k.passt)[0];return x?x.art:'s';
@@ -250,7 +236,7 @@ function zeichne(){
   wennNeu('kopf',S.start.name,function(){var e=$('halt');e.textContent=o&&o.titel||S.start.name});
   text($('uhr'),uhr(j));
 
-  var K=karten(),fa=K.map(function(k){return himmel(kartenArt(k),h,nacht)}),li=fa[0]||himmel('u',h,nacht),re=fa[1]||li;
+  var K=karten(),F=nacht?NACHT:FARBEN,fa=K.map(function(k){return F[kartenArt(k)]}),li=fa[0]||F.u,re=fa[1]||li;
   wennNeu('felder',li+re,function(){R.style.setProperty('--links',li);R.style.setProperty('--rechts',re)});
   zeichneKarten(K,j);zeichneZiele(j);
 
@@ -287,7 +273,7 @@ function zeichneKarten(K,j){
     box.textContent='';
     K.forEach(function(k,i){
       var c=bau('button','karte '+kartenArt(k)),w=bau('div','wohin'),mi=bau('div','mitte1'),z=bau('div','zahl');
-      z.appendChild(bau('b'));z.appendChild(bau('span'));mi.appendChild(z);mi.appendChild(bau('div','info'));
+      z.appendChild(bau('b'));z.appendChild(bau('span'));mi.appendChild(z);mi.appendChild(bau('ul','info'));
       c.appendChild(w);c.appendChild(mi);c.appendChild(bau('span','ampel weg'));box.appendChild(c);
       c.onclick=function(){zeigeAbfahrten(i)};
       ['w','z','a','i'].forEach(function(t){bild[t+i]=null});
@@ -295,24 +281,35 @@ function zeichneKarten(K,j){
   });
   K.forEach(function(k,i){
     var c=box.children[i],offen=(abf||[]).filter(function(x){return k.passt(x)&&x.ab>j-15000}),faehrt=offen.filter(function(x){return !x.aus}),
-        n=faehrt[0],d=faehrt[1],weg=offen.filter(function(x){return x.aus&&n&&x.soll<=n.soll})[0],a=n?ampel(n,j):null;
-    var zahl='...',einheit='',wort=true,eins='',zwei='';
+        n=faehrt[0],d=faehrt[1],a=n?ampel(n,j):null;
+    var zahl='...',einheit='',wort=true,zeilen=[],hin='';
     var kopf=n||offen[0]||(k.linie?{nr:k.linie,art:kartenArt(k),ziel:''}:null);
     wennNeu('w'+i,kopf?kopf.nr+(k.titel||k.wohin||kopf.ziel):'-',function(){
       var w=c.querySelector('.wohin');w.textContent='';if(kopf)w.appendChild(schild(kopf));w.appendChild(bau('em','',k.titel?'Richtung '+k.titel:k.wohin||(kopf&&kopf.ziel)||''))});
     if(n){
-      var m=minuten(n.ab-j),spaet=n.ist?Math.round((n.ist-n.soll)/60000):0;
+      var m=minuten(n.ab-j);
       if(m>=60)zahl=uhr(n.ab);else if(n.ab-j<45000)zahl='Jetzt';else{zahl=String(Math.max(1,m));einheit='Min';wort=false}
-      eins=m>=60?'in '+dauerText(m):uhr(n.ab)+(spaet>0?', '+spaet+' Min später':'');
-      if(n.gleis)eins+=', Gleis '+n.gleis;
-      if(weg)eins=uhr(weg.soll)+' fällt aus';
-      if(d){zwei='danach '+uhr(d.ab);if(a&&a.farbe==='rot'){var l=d.ab-fuss(d.art)*60000-j;eins='Nächste um '+uhr(d.ab);zwei=l<60000?'dafür jetzt los':'los in '+dauerText(minuten(l))}}
-    }else if(abf){zahl='–';zwei='Gerade keine Abfahrt'}
-    else if(fehler){zahl='–';zwei='Keine Verbindung'}
+      /* hervorgehoben ist die Fahrt, für die sich das Losgehen lohnt */
+      var wahl=a&&a.farbe==='rot'&&d?d:n;
+      zeilen=offen.slice(0,3).map(function(x){
+        var v=x.ist?Math.round((x.ist-x.soll)/60000):0,t=[];
+        if(x.aus)t.push('fällt aus');
+        else{
+          if(v>0)t.push(v+' Min später');
+          if(x===wahl&&wahl!==n){var l=d.ab-fuss(d.art)*60000-j;t=[l<60000?'dafür jetzt los':'los in '+dauerText(minuten(l))]}
+          if(x===n&&x.gleis)t.push('Gleis '+x.gleis);
+        }
+        return[uhr(x.aus?x.soll:x.ab),t.join(', '),x.aus?'aus':x===wahl?'wahl':''];
+      });
+    }else if(abf){zahl='–';hin='Gerade keine Abfahrt'}
+    else if(fehler){zahl='–';hin='Keine Verbindung'}
+    if(hin)zeilen=[[hin,'','']];
     wennNeu('z'+i,zahl+einheit,function(){
       var z=c.querySelector('.zahl'),b=z.children[0];b.textContent=zahl;z.children[1].textContent=einheit;z.className='zahl'+(wort?' wort':'');
       b.classList.remove('neu');void b.offsetWidth;b.classList.add('neu')});
-    wennNeu('i'+i,eins+'|'+zwei,function(){var f=c.querySelector('.info');f.textContent='';if(eins)f.appendChild(bau('strong','',eins));f.appendChild(bau('span','',zwei))});
+    wennNeu('i'+i,JSON.stringify(zeilen),function(){
+      var f=c.querySelector('.info');f.textContent='';
+      zeilen.forEach(function(q){var li=bau('li',q[2],q[0]);if(q[1])li.appendChild(bau('span','',q[1]));f.appendChild(li)})});
     wennNeu('a'+i,a?a.farbe+a.text:'',function(){var e=c.querySelector('.ampel');e.className='ampel '+(a?a.farbe:'weg');e.textContent=a?a.text:''});
   });
 }
