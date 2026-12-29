@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 
-var VERSION='2026-12-29-5';
+var VERSION='2026-12-29-6';
 
 /* ---------- Voreinstellungen ---------- */
 var VORGABE={
@@ -34,7 +34,7 @@ var TAKT={abfahrten:30000,fahrten:60000,stoerung:120000,uhr:36e5,version:6e5};
 
 /* ---------- Zustand ---------- */
 var $=function(i){return document.getElementById(i)};
-var ersatz={},wecker=null,klingel=null,hinweis={},letzteAkut='',gewechselt=0,S=lade(),abf=null,fahrten={},ausfaelle={},meldungen=null,bekannt={},meldFehler=false,letzte=0,versatz=0,server=0,limit=40,fehler=false,wachBis=0,bild={},zuletzt={};
+var ersatz={},wecker=[],klingel=[],hinweis={},letzteAkut='',gewechselt=0,S=lade(),abf=null,fahrten={},ausfaelle={},meldungen=null,bekannt={},meldFehler=false,letzte=0,versatz=0,server=0,limit=40,fehler=false,wachBis=0,bild={},zuletzt={};
 
 function lade(){
   var s=JSON.parse(JSON.stringify(VORGABE)),g=null,alt=null;
@@ -352,7 +352,7 @@ function zeichne(){
   var j=jetzt(),m=tagMin(j),R=document.documentElement,nacht=S.nacht&&im(m,S.von*60,S.bis*60),h=sonne(j);
   R.classList.toggle('nacht',nacht);R.classList.toggle('abend',!nacht&&h<-4);
   /* mit gestelltem Wecker bleibt die Tafel an */
-  var schlaeft=S.zeitan&&!im(m,S.an,S.aus)&&!wecker&&!klingel&&Date.now()>wachBis;
+  var schlaeft=S.zeitan&&!im(m,S.an,S.aus)&&!wecker.length&&!klingel.length&&Date.now()>wachBis;
   $('schlaf').classList.toggle('weg',!schlaeft);
 
   var o=ORTE[S.start.id];
@@ -431,7 +431,7 @@ function holeErsatz(linie){
 /* die besten zwei bis drei Wege, die man noch schafft */
 function ersatzWege(linie,j,wie){
   var e=ersatz[linie],da={};
-  return((e&&e.wege)||[]).filter(function(f){return f.ab-fuss(f.erste.art)*60000>j-30000}).sort(function(a,b){return muehe(a)-muehe(b)||b.ab-a.ab}).filter(function(f){
+  return((e&&e.wege)||[]).filter(function(f){return f.ab-fuss(f.erste.art)*60000>j-30000}).sort(function(a,b){return istWecker(alsAbfahrt(b))-istWecker(alsAbfahrt(a))||muehe(a)-muehe(b)||b.ab-a.ab}).filter(function(f){
     var k=f.erste.nr+f.teile[0].soll;if(da[k])return false;da[k]=1;return true}).slice(0,wie).sort(function(a,b){return a.ab-b.ab});
 }
 function alsAbfahrt(f){var t=f.teile[0];return{nr:t.linie.nr,art:t.linie.art,ziel:t.bis,soll:t.soll,ab:t.ab}}
@@ -442,8 +442,8 @@ function zeichneErsatz(c,i,linie,j){
   var bus=(abf||[]).filter(function(x){return istErsatz(x.nr,linie)&&!x.aus&&x.ab>j}).slice(0,3),z=ERSATZZIEL[linie]||{name:''},wege=ersatzWege(linie,j,sev||bus.length?2:3);
   var weiter=(e.ab||[]).filter(function(t){return t>j+12*60000}).slice(0,3).map(function(t){return uhr(t)});
   var zeilen=wege.map(function(f){
-    var x=alsAbfahrt(f),a=ampel(x,j)||{farbe:'gruen'},kl=klingel&&klingel.nr===x.nr&&klingel.soll===x.soll;
-    return{x:x,farbe:a.farbe,zeit:uhr(x.ab),linien:f.teile.map(function(t){return t.linie}),an:kl?klingel.text:istWecker(x)?'in '+dauerText(Math.max(1,Math.ceil((weckZeit(x)-j)/60000))):z.name+' '+uhr(f.an),gestellt:istWecker(x),kl:!!kl};
+    var x=alsAbfahrt(f),a=ampel(x,j)||{farbe:'gruen'},kl=klingelFuer(x);
+    return{x:x,farbe:a.farbe,zeit:uhr(x.ab),linien:f.teile.map(function(t){return t.linie}),an:kl?kl.text:istWecker(x)?'in '+dauerText(Math.max(1,Math.ceil((weckZeit(x)-j)/60000))):z.name+' '+uhr(f.an),gestellt:istWecker(x),kl:!!kl};
   });
   c.ersatzReihen=zeilen.map(function(q){return q.x});
   var h=hinweis[i],tipp=h&&Date.now()<h.bis?h.text:'';
@@ -486,35 +486,35 @@ function zeigeErsatz(i){
 }
 
 /* ---------- Wecker ---------- */
-/* Antippen einer Abfahrt stellt ihn. Er meldet sich, sobald der Punkt für diese Fahrt gelb wird. */
+/* Mehrere gleichzeitig sind möglich. Antippen einer Abfahrt stellt einen Wecker, noch einmal antippen löscht ihn. Er meldet sich, sobald der Punkt für diese Fahrt gelb wird. */
 var GELB=2*60000,GLOCKE='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a1.500 1.500 0 0 0-1.500 1.500v.7C7.600 4.900 5.500 7.500 5.500 10.500V15l-1.700 2.300c-.5.7 0 1.700.8 1.700h14.800c.8 0 1.300-1 .8-1.700L18.500 15v-4.500c0-3-2.100-5.600-5-6.300v-.7A1.500 1.500 0 0 0 12 2zM9.500 20.300a2.600 2.600 0 0 0 5 0z"/></svg>';
 function glocke(){var e=bau('span','glocke');e.innerHTML=GLOCKE;return e}
 function schluesselVon(x){return x.nr+'|'+x.soll}
 function weckZeit(x){return x.ab-fuss(x.art)*60000-GELB}
-function istWecker(x){return !!wecker&&schluesselVon(x)===schluesselVon(wecker)}
+function istWecker(x){return wecker.some(function(w){return schluesselVon(w)===schluesselVon(x)})}
+function klingelFuer(x){return klingel.filter(function(q){return schluesselVon(q)===schluesselVon(x)})[0]}
 function melde(i,t){hinweis[i]={text:t,bis:Date.now()+3500};zeichne()}
 function stelleWecker(x,i){
   if(!x)return;
   var j=jetzt();
-  if(istWecker(x)){wecker=null;melde(i,'Wecker aus');return}
+  if(istWecker(x)){wecker=wecker.filter(function(w){return schluesselVon(w)!==schluesselVon(x)});melde(i,'Wecker '+uhr(x.ab)+' aus');return}
   if(x.aus){melde(i,'Diese Fahrt fällt aus');return}
   if(weckZeit(x)<=j){melde(i,x.ab-fuss(x.art)*60000<j-S.eile*60000?'Dafür ist es zu spät':'Dafür musst du jetzt los');return}
-  wecker={nr:x.nr,art:x.art,ziel:x.ziel,soll:x.soll,ab:x.ab};klingel=null;
-  ton('an');melde(i,'Wecker klingelt um '+uhr(weckZeit(x)));
+  wecker.push({nr:x.nr,art:x.art,ziel:x.ziel,soll:x.soll,ab:x.ab});
+  ton('an',x.art);melde(i,'Wecker klingelt um '+uhr(weckZeit(x)));
 }
 function pruefeWecker(){
-  var j=jetzt();
-  if(klingel&&Date.now()>klingel.bis)klingel=null;
-  if(!wecker)return;
-  /* Verspätung oder Ausfall übernehmen */
-  var x=(abf||[]).filter(istWecker)[0];
-  if(x){
-    if(x.aus){klingel={nr:x.nr,soll:x.soll,text:uhr(x.soll)+' fällt aus',farbe:'rot',bis:Date.now()+60000};wecker=null;ton('ausfall');return}
-    wecker.ab=x.ab;
-  }
-  if(j<weckZeit(wecker))return;
-  if(wecker.ab>j){klingel={nr:wecker.nr,soll:wecker.soll,text:'Jetzt los für '+uhr(wecker.ab),farbe:'gelb',bis:Date.now()+60000};ton('los')}
-  wecker=null;
+  var j=jetzt(),da=Date.now();
+  klingel=klingel.filter(function(q){return da<q.bis});
+  wecker=wecker.filter(function(w){
+    /* Verspätung oder Ausfall übernehmen */
+    var x=(abf||[]).filter(function(y){return schluesselVon(y)===schluesselVon(w)})[0];
+    if(x&&x.aus){klingel.push({nr:w.nr,soll:w.soll,text:uhr(w.soll)+' fällt aus',farbe:'rot',bis:da+60000});ton('ausfall');return false}
+    if(x)w.ab=x.ab;
+    if(j<weckZeit(w))return true;
+    if(w.ab>j){klingel.push({nr:w.nr,soll:w.soll,text:'Jetzt los für '+uhr(w.ab),farbe:'gelb',bis:da+60000});ton('los',w.art)}
+    return false;
+  });
 }
 /* Töne entstehen direkt im Gerät, es muss nichts geladen werden */
 var klang=null;
@@ -532,13 +532,17 @@ function schlag(k,t,f,laut,lang){
     q.connect(g);g.connect(k.destination);q.start(t);q.stop(t+lang+.05);
   });
 }
-function ton(art){
-  var k=bereit();if(!k)return;
+/* Bahn: vier Töne nach oben. Bus: Ding-Dong. Klingeln zwei Wecker zugleich, kommt der zweite Ton nach dem ersten. */
+var tonEnde=0;
+function ton(was,art){
+  var k=bereit(),bus=art==='b';if(!k)return;
   function los(){
     var t=k.currentTime+.15,i;
-    if(art==='an'){schlag(k,t,988,.3,.5);schlag(k,t+.14,1319,.3,.7)}
-    else if(art==='ausfall')for(i=0;i<2;i++){schlag(k,t+i*1.1,659,.6,.6);schlag(k,t+i*1.1+.28,440,.6,.9)}
-    else for(i=0;i<4;i++)[784,988,1175,1568].forEach(function(f,n){schlag(k,t+i*1.9+n*.17,f,i?.62:.4,n===3?1.5:.8)});
+    if(was==='an'){if(bus){schlag(k,t,880,.3,.5);schlag(k,t+.2,659,.3,.8)}else{schlag(k,t,988,.3,.5);schlag(k,t+.14,1319,.3,.7)}return}
+    t=Math.max(t,tonEnde);
+    if(was==='ausfall'){for(i=0;i<2;i++){schlag(k,t+i*1.1,494,.6,.5);schlag(k,t+i*1.1+.22,494,.6,.5);schlag(k,t+i*1.1+.44,330,.6,.9)}tonEnde=t+3}
+    else if(bus){for(i=0;i<4;i++){schlag(k,t+i*1.8,880,i?.66:.42,1);schlag(k,t+i*1.8+.5,659,i?.66:.42,1.6)}tonEnde=t+8}
+    else{for(i=0;i<4;i++)[784,988,1175,1568].forEach(function(f,n){schlag(k,t+i*1.9+n*.17,f,i?.62:.4,n===3?1.5:.8)});tonEnde=t+8}
   }
   if(k.state==='running')los();else if(k.resume)k.resume().then(los,function(){});
 }
@@ -581,14 +585,18 @@ function zeichneKarten(K,j){
       if(m>=100)zahl=uhr(n.ab);else{zahl=String(m);einheit='Min';wort=false}
       /* hervorgehoben ist die Fahrt, für die sich das Losgehen lohnt */
       var wahl=a&&a.farbe==='rot'&&d?d:n;
-      var reihen=offen.slice(0,3),mitW=offen.filter(istWecker)[0];
-      if(mitW&&reihen.indexOf(mitW)<0)reihen[2]=mitW; /* die Fahrt mit Wecker bleibt immer sichtbar */
-      if(reihen.indexOf(wahl)<0&&reihen[2]!==mitW)reihen[2]=wahl;
+      var reihen=offen.slice(0,3);
+      /* Fahrten mit Wecker und die empfohlene Fahrt bleiben sichtbar und verdrängen von unten die anderen */
+      offen.filter(function(x){return x===wahl||istWecker(x)}).forEach(function(x){
+        if(reihen.indexOf(x)>=0)return;
+        for(var q=reihen.length-1;q>=0;q--)if(reihen[q]!==wahl&&!istWecker(reihen[q])){reihen[q]=x;return}
+      });
+      reihen.sort(function(a,b){return a.ab-b.ab});
       var unsicher=!n.ist&&offen[0].aus&&gestoert(n.nr,j);
       if(unsicher||steht(offen,n,j)){zahl='–';einheit='';wort=false;a={farbe:'rot',text:'Fährt gerade nicht'}}
       c.reihen=reihen;c.wahl=wahl;
       zeilen=reihen.map(function(x){
-        if(x===mitW)return[uhr(x.ab),'in '+dauerText(Math.max(1,Math.ceil((weckZeit(x)-j)/60000))),(x===wahl?'wahl ':'')+'gestellt'];
+        if(istWecker(x)&&!x.aus)return[uhr(x.ab),'in '+dauerText(Math.max(1,Math.ceil((weckZeit(x)-j)/60000))),(x===wahl?'wahl ':'')+'gestellt'];
         var v=x.ist?Math.round((x.ist-x.soll)/60000):0,t=[];
         if(x.aus)t.push('fällt aus');
         else if(unsicher)t.push('unsicher');
@@ -613,8 +621,8 @@ function zeichneKarten(K,j){
         if(g)li.appendChild(glocke());
         if(q[1])li.appendChild(bau('span','',q[1]));f.appendChild(li)})});
     /* Knopf: beim Klingeln und kurz nach dem Antippen steht dort die Rückmeldung */
-    var kl=klingel&&(k.linie?k.linie===klingel.nr:(abf||[]).some(function(x){return k.passt(x)&&schluesselVon(x)===klingel.nr+'|'+klingel.soll})),h=hinweis[i];
-    if(kl)a={farbe:klingel.farbe,text:klingel.text};
+    var kl=klingel.filter(function(q){return k.linie?k.linie===q.nr:(abf||[]).some(function(x){return k.passt(x)&&schluesselVon(x)===schluesselVon(q)})}).pop(),h=hinweis[i];
+    if(kl)a={farbe:kl.farbe,text:kl.text};
     else if(h&&Date.now()<h.bis)a={farbe:'hinweis',text:h.text};
     c.classList.toggle('klingelt',!!kl);
     wennNeu('a'+i,a?a.farbe+a.text:'',function(){var e=c.querySelector('.ampel');e.className='ampel '+(a?a.farbe:'weg');e.textContent=a?a.text:''});
@@ -771,7 +779,7 @@ function einst(){
 }
 function neu(){sichern();einst();zeichne()}
 function start(x){
-  S.start={id:x.id,name:x.name};sichern();abf=null;fahrten={};ausfaelle={};letzte=0;wecker=null;klingel=null;limit=40;bild={};
+  S.start={id:x.id,name:x.name};sichern();abf=null;fahrten={};ausfaelle={};letzte=0;wecker=[];klingel=[];limit=40;bild={};
   $('suchstart').value='';$('trefferstart').textContent='';einst();zeichne();holeAbfahrten();holeFahrten();
 }
 function suche(feld,liste,wahl){
@@ -807,7 +815,8 @@ $('vollbild').onclick=function(){
 function vb(){text($('vollbild'),document.fullscreenElement||document.webkitFullscreenElement?'Vollbild ausschalten':'Vollbild einschalten')}
 document.addEventListener('fullscreenchange',vb);document.addEventListener('webkitfullscreenchange',vb);
 
-$('tontest').onclick=function(){ton('los')};
+$('tontest').onclick=function(){tonEnde=0;ton('los','u')};
+$('tontest2').onclick=function(){tonEnde=0;ton('los','b')};
 /* ---------- Bildschirm anlassen ---------- */
 var sperre=null;
 function wach(){
@@ -823,7 +832,7 @@ function pruefeVersion(){ /* neue Fassung der Webseite von selbst laden */
   if(!/^http/.test(location.protocol))return;
   fetch('index.html?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
     var m=t.match(/VERSION='([^']+)'/);
-    if(m&&m[1]!==VERSION&&!wecker&&!klingel&&$('blatt').classList.contains('weg')&&$('meldungen').classList.contains('weg'))location.reload();
+    if(m&&m[1]!==VERSION&&!wecker.length&&!klingel.length&&$('blatt').classList.contains('weg')&&$('meldungen').classList.contains('weg'))location.reload();
   }).catch(function(){});
 }
 function alles(){holeAbfahrten();holeFahrten();holeStoerungen();wach()}
