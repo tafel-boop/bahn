@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 
-var VERSION='2026-12-29-3';
+var VERSION='2026-12-29-4';
 
 /* ---------- Voreinstellungen ---------- */
 var VORGABE={
@@ -34,7 +34,7 @@ var TAKT={abfahrten:30000,fahrten:60000,stoerung:120000,uhr:36e5,version:6e5};
 
 /* ---------- Zustand ---------- */
 var $=function(i){return document.getElementById(i)};
-var wecker=null,klingel=null,hinweis={},letzteAkut='',gewechselt=0,S=lade(),abf=null,fahrten={},ausfaelle={},meldungen=null,bekannt={},meldFehler=false,letzte=0,versatz=0,server=0,limit=40,fehler=false,wachBis=0,bild={},zuletzt={};
+var ersatz={},wecker=null,klingel=null,hinweis={},letzteAkut='',gewechselt=0,S=lade(),abf=null,fahrten={},ausfaelle={},meldungen=null,bekannt={},meldFehler=false,letzte=0,versatz=0,server=0,limit=40,fehler=false,wachBis=0,bild={},zuletzt={};
 
 function lade(){
   var s=JSON.parse(JSON.stringify(VORGABE)),g=null,alt=null;
@@ -112,6 +112,7 @@ function holeAbfahrten(){
   }).catch(function(){fehler=true;zeichne()});
 }
 
+function halteName(n){return String(n||'').replace(/^(?:Stuttgart|Ludwigsburg|Kornwestheim), /,'').replace(/^Stuttgart Hauptbahnhof.*/,'Hauptbahnhof').replace(/\s*\((?:tief|oben|Arnulf[^)]*)\)/,'').replace(/ Bf$/,' Bahnhof')}
 function haltId(x){return String(x||'').split(':').slice(0,3).join(':')}
 function emsId(x){var m=/ems-\d+/.exec(x||'');return m?m[0]:String(x||'')}
 function leseFahrt(j){
@@ -124,7 +125,7 @@ function leseFahrt(j){
     if(p&&p.class<99){
       var x={nr:nummer(t),art:art(p)},g=(l.hints||[]).filter(function(h){return h.type==='RTIncidentCall'&&h.content})[0];linien.push(x);
       var halte={};[l.origin,l.destination].concat(l.stopSequence||[]).forEach(function(h){halte[haltId(h.parent&&h.parent.type==='stop'?h.parent.id:h.id)]=1});
-      teile.push({linie:x,ab:a,an:b,soll:zeit(l.origin,'departure',1),spaet:Math.round(Math.max(a-zeit(l.origin,'departure',1),b-zeit(l.destination,'arrival',1))/60000),aus:aus,
+      teile.push({linie:x,ab:a,an:b,bis:halteName(l.destination.name),soll:zeit(l.origin,'departure',1),spaet:Math.round(Math.max(a-zeit(l.origin,'departure',1),b-zeit(l.destination,'arrival',1))/60000),aus:aus,
         grund:g?klartext(g.content):'',ids:(l.infos||[]).map(function(i){return emsId(i.id)}),halte:halte});
       (l.infos||[]).forEach(function(i){merkeInfo(i,x)});
     }else if(b-a>=4*60000)linien.push({fuss:Math.round((b-a)/60000)}); /* längere Fußwege zeigen */
@@ -391,6 +392,98 @@ function ampel(x,j){
   return{farbe:'rot',text:'Lohnt sich nicht mehr'};
 }
 
+/* ---------- Ersatzverkehr ---------- */
+/* Wohin man mit der Linie normalerweise will; dorthin werden Ersatzwege gesucht, wenn sie nicht fährt */
+var ERSATZZIEL={'U15':{id:'de:08111:6118',name:'Hauptbahnhof'},'412':{id:'de:08118:1402',name:'Kornwestheim'}};
+/* Die Linie fährt nicht: die nächsten zwei Fahrten fallen aus und in den nächsten 25 Minuten kommt keine sichere */
+function steht(offen,n,j){return offen.length>1&&offen[0].aus&&offen[1].aus&&(!n||!n.ist||n.ab-j>25*60000)}
+function istErsatz(nr,linie){return nr===linie+'E'||/^(?:SEV|EV|E)(?:\b|\d)|ersatz/i.test(nr)}
+/* „Zwischen Zuffenhausen Kelterplatz und Stammheim wird ein Ersatzverkehr mit Bussen eingerichtet.“ */
+function sevAusText(linie,j){
+  var m=(meldungen||[]).filter(function(m){return m.akut&&m.von<=j&&m.bis>j-36e5&&m.linien.some(function(l){return l.nr===linie})&&/ersatz(?:verkehr|bus|tax)|\bSEV\b/i.test(m.inhalt)})[0];
+  if(!m)return null;
+  var satz=m.inhalt.split(/\.\s+|\n/).filter(function(x){return/ersatz(?:verkehr|bus|tax)|\bSEV\b/i.test(x)})[0]||'';
+  var z=/zwischen\s+(?:den\s+haltestellen\s+)?(.{3,50}?)\s+und\s+(?:der\s+haltestelle\s+)?(.{3,50}?)(?=\s+(?:wird|werden|ist|sind|fahren|fährt|verkehr\w*|eingerichtet|in\s+beiden|ein\b)|[.,;]|$)/i.exec(satz);
+  var a=z&&z[1].trim(),b=z&&z[2].trim(),hier=S.start.name.replace(/^.*, /,'');
+  if(b===hier){var t=a;a=b;b=t}
+  return{was:/taxi/i.test(satz)&&!/bus/i.test(satz)?'Ersatztaxi':'Ersatzbus',von:a||'',bis:b||'',hier:a===hier,m:m};
+}
+function kurzHalt(n){return n.replace(/^Zuffenhausen (?=\S)/,'')}
+function holeErsatz(linie){
+  var e=ersatz[linie]||(ersatz[linie]={wege:null,ab:[]}),z=ERSATZZIEL[linie],von=S.start.id;e.t=Date.now();
+  if(!z)return;
+  frage(von,z.id).then(function(l){if(von===S.start.id){e.wege=l.filter(function(f){return f.ok&&f.erste.nr!==linie});zeichne()}}).catch(function(){});
+  /* Ab wo fährt die Linie wieder, und wann? */
+  var sev=sevAusText(linie,jetzt());
+  if(!sev||!sev.bis)return;
+  e.gefragt=sev.bis;
+  (e.haltName===sev.bis&&e.halt?Promise.resolve(e.halt):hole('XML_STOPFINDER_REQUEST?outputFormat=rapidJSON&type_sf=any&anyObjFilter_sf=2&name_sf='+encodeURIComponent('Stuttgart '+sev.bis)).then(function(d){
+    var o=(d.locations||[]).filter(function(x){return /^de:08111:/.test(x.id)})[0];e.haltName=sev.bis;e.halt=o?o.id:null;return e.halt})).then(function(id){
+    if(!id)return;
+    return hole('XML_DM_REQUEST?outputFormat=rapidJSON&mode=direct&type_dm=any&name_dm='+encodeURIComponent(id)+'&useRealtime=1&limit=60').then(function(d){
+      var hier=S.start.name.replace(/^.*, /,'');
+      e.ab=(d.stopEvents||[]).filter(function(x){return nummer(x.transportation)===linie&&!hatAusfall(x)&&kurz(x.transportation.destination.name)!==hier}).map(function(x){return Date.parse(x.departureTimeEstimated||x.departureTimePlanned)});
+      zeichne();
+    });
+  }).catch(function(){});
+}
+/* die besten zwei bis drei Wege, die man noch schafft */
+function ersatzWege(linie,j,wie){
+  var e=ersatz[linie],da={};
+  return((e&&e.wege)||[]).filter(function(f){return f.ab-fuss(f.erste.art)*60000>j-30000}).sort(function(a,b){return muehe(a)-muehe(b)||b.ab-a.ab}).filter(function(f){
+    var k=f.erste.nr+f.teile[0].soll;if(da[k])return false;da[k]=1;return true}).slice(0,wie).sort(function(a,b){return a.ab-b.ab});
+}
+function alsAbfahrt(f){var t=f.teile[0];return{nr:t.linie.nr,art:t.linie.art,ziel:t.bis,soll:t.soll,ab:t.ab}}
+function zeichneErsatz(c,i,linie,j){
+  var e=ersatz[linie],sev=sevAusText(linie,j);
+  if(!e||Date.now()-e.t>TAKT.fahrten||(sev&&sev.bis&&e.gefragt!==sev.bis))holeErsatz(linie);
+  e=ersatz[linie];
+  var bus=(abf||[]).filter(function(x){return istErsatz(x.nr,linie)&&!x.aus&&x.ab>j}).slice(0,3),z=ERSATZZIEL[linie]||{name:''},wege=ersatzWege(linie,j,sev||bus.length?2:3);
+  var weiter=(e.ab||[]).filter(function(t){return t>j+12*60000}).slice(0,3).map(function(t){return uhr(t)});
+  var zeilen=wege.map(function(f){
+    var x=alsAbfahrt(f),a=ampel(x,j)||{farbe:'gruen'},kl=klingel&&klingel.nr===x.nr&&klingel.soll===x.soll;
+    return{x:x,farbe:a.farbe,zeit:uhr(x.ab),linien:f.teile.map(function(t){return t.linie}),an:kl?klingel.text:istWecker(x)?'in '+dauerText(Math.max(1,Math.ceil((weckZeit(x)-j)/60000))):z.name+' '+uhr(f.an),gestellt:istWecker(x),kl:!!kl};
+  });
+  c.ersatzReihen=zeilen.map(function(q){return q.x});
+  var h=hinweis[i],tipp=h&&Date.now()<h.bis?h.text:'';
+  wennNeu('e'+i,JSON.stringify([sev&&[sev.was,sev.von,sev.bis,sev.hier],bus.map(function(x){return x.ab}),weiter,zeilen,e.wege===null,tipp]),function(){
+    var b=c.querySelector('.ersatz');b.textContent='';
+    b.appendChild(bau('h3','',tipp||'Ersatzverkehr'));
+    if(sev||bus.length){
+      var p=bau('p','sev');p.appendChild(bau('span','linie b',bus.length?bus[0].nr:sev.was));
+      p.appendChild(bau('span','wo',sev&&sev.bis?(sev.hier?'bis ':sev.von+' bis ')+kurzHalt(sev.bis):bus.length?'bis '+bus[0].ziel:'eingerichtet'));
+      p.appendChild(bau('span','wann',bus.length?bus.map(function(x){return uhr(x.ab)}).join('  '):'ohne feste Zeiten'));b.appendChild(p);
+      if(weiter.length)b.appendChild(bau('p','klein','Dort weiter mit der '+linie+': '+weiter.join(', ')));
+    }
+    if(zeilen.length){
+      var ul=bau('ul');zeilen.forEach(function(q){
+        var li=bau('li',q.farbe+(q.gestellt?' gestellt':'')+(q.kl?' jetzt':''));li.tabIndex=0;li.setAttribute('role','button');
+        li.appendChild(bau('b','',q.zeit));var k=bau('span','kette');q.linien.forEach(function(n,m){if(m)k.appendChild(bau('i','','›'));k.appendChild(schild(n))});li.appendChild(k);
+        var a=bau('span','wann');if(q.gestellt)a.appendChild(glocke());a.appendChild(document.createTextNode(q.an));li.appendChild(a);ul.appendChild(li)});
+      b.appendChild(ul);
+    }else b.appendChild(bau('p','klein',e.wege===null?'Suche andere Wege':'Gerade kein anderer Weg gefunden'));
+  });
+}
+/* ein Weg Schritt für Schritt in Worten */
+function schritte(f){
+  return f.teile.map(function(t,n){var p=bau('p','schritt');p.appendChild(schild(t.linie));p.appendChild(document.createTextNode(uhr(t.ab)+' '+(n?'weiter':'ab '+S.start.name.replace(/^.*, /,''))+' bis '+t.bis+', an '+uhr(t.an)));return p});
+}
+function zeigeErsatz(i){
+  var k=karten()[i],linie=k&&k.linie,j=jetzt();if(!linie)return;
+  var l=oeffne('Ersatz für '+(/^U|^S/.test(linie)?'die ':'den ')+linie),sev=sevAusText(linie,j),e=ersatz[linie]||{},z=ERSATZZIEL[linie]||{name:''};
+  function block(t){var d=bau('div','meldung');d.appendChild(bau('h3','',t));l.appendChild(d);return d}
+  if(sev){
+    var d=block(sev.was+(sev.bis?' '+(sev.hier?'bis '+sev.bis:'zwischen '+sev.von+' und '+sev.bis):'')),w=(e.ab||[]).filter(function(t){return t>j}).slice(0,6).map(function(t){return uhr(t)});
+    d.appendChild(bau('p','','Der VVS hat einen Ersatzverkehr eingerichtet, nennt dafür aber keine festen Abfahrtszeiten. Achte an der Haltestelle auf Schilder und Durchsagen.'+(sev.bis?' Ab '+sev.bis+' fährt die '+linie+' normal weiter.':'')));
+    if(w.length)d.appendChild(bau('p','hilfe','Nächste '+linie+' ab '+sev.bis+': '+w.join(', ')));
+  }
+  ersatzWege(linie,j,5).forEach(function(f){
+    var d=block('Los um '+uhr(f.ab-fuss(f.erste.art)*60000)+', am '+z.name+' um '+uhr(f.an));
+    schritte(f).forEach(function(p){d.appendChild(p)});
+  });
+  if(sev)l.appendChild(meldungBox(sev.m,[{nr:linie,art:art({class:/^U/.test(linie)?3:/^S/.test(linie)?1:5})}],j));
+}
+
 /* ---------- Wecker ---------- */
 /* Antippen einer Abfahrt stellt ihn. Er meldet sich, sobald der Punkt für diese Fahrt gelb wird. */
 var GELB=2*60000,GLOCKE='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a1.500 1.500 0 0 0-1.500 1.500v.7C7.600 4.900 5.500 7.500 5.500 10.500V15l-1.700 2.300c-.5.7 0 1.700.8 1.700h14.800c.8 0 1.300-1 .8-1.700L18.500 15v-4.500c0-3-2.100-5.600-5-6.300v-.7A1.500 1.500 0 0 0 12 2zM9.500 20.300a2.600 2.600 0 0 0 5 0z"/></svg>';
@@ -456,16 +549,21 @@ function zeichneKarten(K,j){
     K.forEach(function(k,i){
       var c=bau('div','karte '+kartenArt(k)),w=bau('button','wohin'),mi=bau('div','mitte1'),z=bau('button','zahl');
       z.appendChild(bau('b'));z.appendChild(bau('span'));mi.appendChild(z);mi.appendChild(bau('ul','info'));
-      c.appendChild(w);c.appendChild(mi);c.appendChild(bau('button','ampel weg'));box.appendChild(c);
+      c.appendChild(w);c.appendChild(mi);c.appendChild(bau('button','ampel weg'));c.appendChild(bau('div','ersatz'));box.appendChild(c);
       /* Zeit antippen: Wecker für diese Fahrt. Große Zahl oder Knopf: Wecker für die empfohlene Fahrt. Sonst: Liste */
       c.onclick=function(e){
         var li=e.target.closest('li');
+        if(c.classList.contains('steht')){
+          if(li&&c.ersatzReihen){var y=c.ersatzReihen[Array.prototype.indexOf.call(li.parentNode.children,li)];if(y){stelleWecker(y,i);return}}
+          if(e.target.closest('.ersatz')){zeigeErsatz(i);return}
+          zeigeAbfahrten(i);return;
+        }
         if(li&&li.parentNode.children.length&&c.reihen){var x=c.reihen[Array.prototype.indexOf.call(li.parentNode.children,li)];if(x){stelleWecker(x,i);return}}
         if(e.target.closest('.zahl,.ampel')&&c.wahl){stelleWecker(c.wahl,i);return}
         zeigeAbfahrten(i);
       };
       c.onkeydown=function(e){if((e.key==='Enter'||e.key===' ')&&e.target.tagName==='LI'){e.preventDefault();e.target.click()}};
-      ['w','z','a','i'].forEach(function(t){bild[t+i]=null});
+      ['w','z','a','i','e'].forEach(function(t){bild[t+i]=null});
     });
   });
   K.forEach(function(k,i){
@@ -473,8 +571,10 @@ function zeichneKarten(K,j){
         n=faehrt[0],d=faehrt[1],a=n?ampel(n,j):null;
     var zahl='...',einheit='',wort=true,zeilen=[],hin='';c.reihen=null;c.wahl=null;
     var kopf=n||offen[0]||(k.linie?{nr:k.linie,art:kartenArt(k),ziel:''}:null);
-    wennNeu('w'+i,kopf?kopf.nr+(k.titel||k.wohin||kopf.ziel):'-',function(){
-      var w=c.querySelector('.wohin');w.textContent='';if(kopf)w.appendChild(schild(kopf));w.appendChild(bau('em','',k.titel?'Richtung '+k.titel:k.wohin||(kopf&&kopf.ziel)||''))});
+    var aus=!!k.linie&&S.start.id==='de:08111:100'&&steht(offen,n,j);
+    c.classList.toggle('steht',aus);if(aus)zeichneErsatz(c,i,k.linie,j);
+    wennNeu('w'+i,kopf?kopf.nr+(aus?'!':k.titel||k.wohin||kopf.ziel):'-',function(){
+      var w=c.querySelector('.wohin');w.textContent='';if(kopf)w.appendChild(schild(kopf));w.appendChild(bau('em','',aus?'fährt gerade nicht':k.titel?'Richtung '+k.titel:k.wohin||(kopf&&kopf.ziel)||''))});
     if(n){
       var m=minuten(n.ab-j);
       if(m>=100)zahl=uhr(n.ab);else{zahl=String(m);einheit='Min';wort=false}
@@ -484,7 +584,7 @@ function zeichneKarten(K,j){
       if(mitW&&reihen.indexOf(mitW)<0)reihen[2]=mitW; /* die Fahrt mit Wecker bleibt immer sichtbar */
       if(reihen.indexOf(wahl)<0&&reihen[2]!==mitW)reihen[2]=wahl;
       var unsicher=!n.ist&&offen[0].aus&&gestoert(n.nr,j);
-      if(unsicher){zahl='–';einheit='';wort=false;a={farbe:'rot',text:'Fährt gerade nicht'}}
+      if(unsicher||steht(offen,n,j)){zahl='–';einheit='';wort=false;a={farbe:'rot',text:'Fährt gerade nicht'}}
       c.reihen=reihen;c.wahl=wahl;
       zeilen=reihen.map(function(x){
         if(x===mitW)return[uhr(x.ab),'in '+dauerText(Math.max(1,Math.ceil((weckZeit(x)-j)/60000))),(x===wahl?'wahl ':'')+'gestellt'];
@@ -538,7 +638,8 @@ function zeichneZiele(j){
     if(!f.length){o.leer='Suche neue Verbindung';return o}
     var a=f[0],w=fuss(a.erste.art),geh=a.ab-w*60000;
     o.min=Math.round((a.an-geh)/60000)+((z.enden&&z.enden[0]||{}).min||0);
-    o.los=(geh-j<60000?'Jetzt los':(w?'Los ':'Ab ')+uhr(geh))+(sonst&&a.erste.nr!==sonst?' mit '+a.erste.nr:'');
+    o.los=(geh-j<60000?'Jetzt los':(w?'Los ':'Ab ')+uhr(geh));
+    if(sonst&&a.erste.nr!==sonst)o.weg=a.teile.map(function(t){return t.linie});
     o.da=ankunft(z,a.an);
     return o;
   });
@@ -551,7 +652,9 @@ function zeichneZiele(j){
       if(o.leer)t.appendChild(bau('p','leise',o.leer));
       else{
         z.appendChild(bau('b','',String(o.min)));z.appendChild(bau('span','','Min'));
-        t.appendChild(bau('p')).appendChild(bau('strong','',o.los));t.appendChild(bau('p','leise',o.da));
+        var p=bau('p','losmit');p.appendChild(bau('strong','',o.los));
+        if(o.weg){var k=bau('span','kette');o.weg.forEach(function(n,m){if(m)k.appendChild(bau('i','','›'));k.appendChild(schild(n))});p.appendChild(k)}
+        t.appendChild(p);t.appendChild(bau('p','leise',o.da));
       }
       d.appendChild(z);d.appendChild(t);
       if(o.stoer){
@@ -595,7 +698,10 @@ function zeigeVerbindungen(i){
     var e=bau('div','eintrag'),w=fuss(v.erste.art),k=bau('span','rest kette');
     e.appendChild(bau('b','',(w?'Los ':'Ab ')+uhr(v.ab-w*60000)));
     v.linien.forEach(function(x,n){if(n)k.appendChild(bau('i','','›'));k.appendChild(x.fuss?bau('span','',x.fuss+' Min zu Fuß'):schild(x))});
-    e.appendChild(k);e.appendChild(bau('span','',ankunft(z,v.an)));l.appendChild(e);
+    e.appendChild(k);e.appendChild(bau('span','',ankunft(z,v.an)));
+    var sonst=z.linie||(S.start.id==='de:08111:100'&&WEG[z.id]||[])[0];
+    if(sonst&&v.erste.nr!==sonst){var g=bau('div','ganz');schritte(v).forEach(function(p){g.appendChild(p)});e.appendChild(g)}
+    l.appendChild(e);
   });
   if(!f.length)l.appendChild(bau('p','','Gerade keine Verbindung gefunden.'));
 }

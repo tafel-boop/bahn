@@ -102,6 +102,34 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .info li.aus span{display:inline-block;text-decoration:none}
 .info span{padding-left:.7em;font-weight:450;font-size:.86em}
 
+/* Fenster mit dem Ersatzverkehr, wenn eine Linie gar nicht fährt */
+.ersatz{display:none}
+.steht .mitte1,.steht>.ampel{display:none}
+.steht .ersatz{display:block;width:100%;margin-top:calc(2.6*var(--u));background:var(--knopf);color:var(--knopftext);border-radius:calc(1.8*var(--u));padding:calc(2.4*var(--u)) calc(2.8*var(--u)) calc(1.6*var(--u));font-size:calc(2.9*var(--u));line-height:1.3;animation:neu .32s ease-out}
+.ersatz h3{font-size:1.18em;font-weight:680;letter-spacing:-.02em;margin-bottom:.45em}
+.ersatz .sev,.ersatz li{display:flex;align-items:center;white-space:nowrap}
+.ersatz .sev{padding-bottom:.15em}
+.ersatz .linie,.nacht .feld .ersatz .linie{color:#fff;background:#30343b}
+.ersatz .linie.b,.nacht .feld .ersatz .linie.b{background:#e2001a;color:#fff}.ersatz .linie.s,.nacht .feld .ersatz .linie.s{background:#1c7d37;color:#fff}.ersatz .linie.u,.nacht .feld .ersatz .linie.u{background:#0a4a9c;color:#fff}
+.nacht .feld .ersatz .linie{filter:brightness(.6)}
+.ersatz .wo{margin-left:.55em;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.ersatz .wann{margin-left:auto;padding-left:.7em;font-weight:500;font-size:.92em;font-variant-numeric:tabular-nums}
+.ersatz .klein{font-size:.88em;opacity:.78;padding-bottom:.35em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ersatz ul{list-style:none;padding:0;margin-top:.35em}
+.ersatz li{border-top:1px solid rgba(128,138,152,.35);min-height:2.35em;cursor:pointer}
+.ersatz li:active{background:rgba(128,138,152,.18)}
+.ersatz li::before{content:"";flex:none;width:.72em;height:.72em;border-radius:50%;margin-right:.55em;background:#16a34a}
+.ersatz li.gelb::before{background:#ffd000}.ersatz li.orange::before{background:#ff7a00}.ersatz li.rot::before{background:#d0021b}
+.ersatz li b{font-weight:680;margin-right:.7em;font-variant-numeric:tabular-nums}
+.ersatz li .kette,.losmit .kette{font-size:.86em}
+.ersatz li.gestellt .wann,.ersatz li.jetzt .wann{font-weight:680}
+.ersatz li .glocke{margin-right:.35em}
+.ersatz li.jetzt .wann{animation:wippen .95s ease-in-out 12}
+.losmit{display:flex;align-items:center;white-space:nowrap}
+.losmit .kette{margin-left:.7em}
+.schritt{padding:5px 0}.schritt .linie{margin-right:10px;min-width:3em;text-align:center}
+.ganz{flex:1 0 100%;padding-top:8px;font-size:17px}
+
 /* Lohnt sich das Losgehen noch? Neutraler Knopf in der Form der Linienschilder, vorne ein farbiger Punkt */
 .ampel{display:inline-flex;align-items:center;border-radius:calc(1.25*var(--u));width:15.6em;max-width:100%;padding:.5em .85em .5em .7em;font-size:calc(3.5*var(--u));font-weight:600;letter-spacing:-.015em;line-height:1.2;white-space:nowrap;background:var(--knopf);color:var(--knopftext)}
 .ampel::before{content:"";flex:none;width:.92em;height:.92em;border-radius:50%;margin-right:.55em;background:currentColor;transition:background-color .4s}
@@ -166,7 +194,18 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   .stoer{grid-column:1/-1;margin-top:calc(.8*var(--u))}
   .fuss1{padding-left:calc(5*var(--u));padding-right:calc(3.4*var(--u))}
 }
+@media (orientation:portrait){
+  .steht .ersatz{font-size:calc(2.15*var(--u));padding:calc(2*var(--u)) calc(1.8*var(--u)) calc(1*var(--u));width:calc(100% - 2*var(--u))}
+  .ersatz .sev,.ersatz li{flex-wrap:wrap}.ersatz li{padding:.35em 0}
+  .ersatz .sev .wann,.ersatz li .wann{flex:1 0 100%;margin-left:0;padding-left:0}
+  .ersatz li .wann{padding-left:1.27em}
+  .ersatz .klein{white-space:normal}
+  .losmit{flex-wrap:wrap}
+}
 @media (max-width:640px) and (orientation:portrait){
+  .steht .ersatz{font-size:calc(1.5*var(--u));padding:12px 10px 6px}
+  .ersatz li .kette{flex:1 0 100%;padding-left:1.45em}.ersatz li .wann{padding-left:1.35em}
+  .losmit{flex-wrap:wrap}.losmit .kette{margin-left:0}
   .kopf,.warnung,.ziele,.ziele.n3,.fuss1{padding-left:20px;padding-right:20px}
   .karte{padding-left:20px;padding-right:6px}
   .fuss1{padding-right:8px}
@@ -293,7 +332,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <p class="hilfe" style="margin-top:28px">Fahrplandaten: EFA-BW / MobiData BW (NVBW), Datenlizenz Deutschland Namensnennung 2.0. Störungen: VVS. Angaben ohne Gewähr. Schrift: Inter (SIL Open Font License).</p>
 </div></div>
 
-<!-- VERSION='2026-12-29-3' bei jeder Änderung hier und in tafel.js hochzählen -->
-<script src="tafel.js?2026-12-29-3"></script>
+<!-- VERSION='2026-12-29-4' bei jeder Änderung hier und in tafel.js hochzählen -->
+<script src="tafel.js?2026-12-29-4"></script>
 </body>
 </html>
