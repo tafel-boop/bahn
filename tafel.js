@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 
-var VERSION='2026-12-29-6';
+var VERSION='2026-12-29-7';
 
 /* ---------- Voreinstellungen ---------- */
 var VORGABE={
@@ -225,8 +225,14 @@ function kurzfassung(m){
   if(!g)return m.titel.replace(/^(?:(?:stadtbahn|s-bahn|bus)?linien?\s+)?[\w, \/]{1,24}:\s*/i,'')||m.titel;
   return g+(f?', '+f:'');
 }
+/* Fährt die Linie auf meinem Weg trotzdem, ist die Sperrung woanders: dann den Ort nennen statt „Strecke gesperrt“ */
+function kurzWoanders(m){
+  var g=treffer(GRUND,m.titel,m.inhalt),o=/\b(?:in|bei|am|im|zwischen)\s+([A-ZÄÖÜ][^,:;]{2,40})$/.exec(m.titel);
+  if(!g||treffer(FOLGE,m.titel,m.inhalt)!=='Strecke gesperrt')return kurzfassung(m);
+  return g+(o?' ('+o[1].replace(/^Stuttgart (?=\S)/,'').replace(/ tief$/,'').replace(' und ',' bis ')+')':', Verspätungen');
+}
 /* Wie lange noch? Zuerst zählt, was im Text steht („voraussichtlich bis 16.50 Uhr“), sonst die Gültigkeit der Meldung */
-var UNKLAR=/bis auf weiteres|nicht absehbar|noch unklar|dauer[^.]{0,40}(?:unklar|unbekannt|nicht bekannt)|nicht bekannt/i;
+var UNKLAR=/bis auf weiteres|nicht absehbar|noch unklar|dauer[^.]{0,40}(?:unklar|unbekannt|nicht bekannt)|nicht bekannt|dauer[^.]{0,70}nicht[^.]{0,25}(?:schätz|abseh|sagen|vorherseh)|keine prognose/i;
 function endeImText(m,j){
   var t=m.titel+'. '+m.inhalt,re=/\bbis\s+((?:voraussichtlich|vsl\.?|mindestens|etwa|circa|zirka|ca\.?|gegen|ungefähr|um|heute)\s+)*(\d{1,2})(?:[.:](\d{2}))?\s*uhr/gi,x,bester=null;
   while((x=re.exec(t))){
@@ -284,7 +290,8 @@ function zielMeldungen(z,j){
     var meine=m.linien.filter(function(x){return weg[x.nr]}),da=meine.filter(function(x){return jetztWeg[x.nr]});
     if(m.akut){
       if(!meine.length&&!(!m.linien.length&&m.stopps.some(function(h){return halte[h]})))return;
-      l.push({rang:da.length||ids[m.id]?0:1,akut:true,linie:(da[0]||meine[0]),kurz:kurzfassung(m),wann:wieLange(m,j),m:m});
+      var linie=da[0]||meine[0],faehrt=linie&&!hausLinien()[linie.nr]&&b&&b.teile.some(function(t){return t.linie.nr===linie.nr&&!t.aus});
+      l.push({rang:da.length||ids[m.id]?0:1,akut:true,linie:linie,kurz:faehrt?kurzWoanders(m):kurzfassung(m),wann:wieLange(m,j),m:m});
     }else if(ids[m.id]&&da.length&&m.bis<j+21*864e5&&(!m.stopps.length||m.stopps.some(function(h){return halte[h]})))
       l.push({rang:4,akut:false,linie:da[0],kurz:kurzfassung(m),wann:wieLange(m,j),m:m});
   });
