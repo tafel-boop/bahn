@@ -74,7 +74,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .uhr{font-variant-numeric:tabular-nums;color:var(--feldtext)}
 
 .paar{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:center}
-.karte{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;width:100%;background:none;border:0;text-align:left;color:inherit}
+.karte{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;width:100%;cursor:pointer;-webkit-tap-highlight-color:transparent;background:none;border:0;text-align:left;color:inherit}
+.wohin,.zahl,.karte .ampel{background:none;border:0;padding:0;text-align:left;color:inherit;font-family:inherit}
 .wohin{display:flex;align-items:center;max-width:100%;font-size:calc(4*var(--u));font-weight:550;letter-spacing:-.02em;line-height:1.2}
 .wohin .linie{margin-right:.55em;flex:none}
 .wohin em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -87,8 +88,15 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .neu{animation:neu .32s ease-out}
 @keyframes neu{from{opacity:0;transform:translateY(.09em)}to{opacity:1;transform:none}}
 /* die nächsten drei Abfahrten untereinander */
-.info{list-style:none;padding:0;min-height:calc(15.1*var(--u));font-size:calc(3.1*var(--u));line-height:1.62;color:var(--feldleise);margin-bottom:calc(-1*var(--u));font-variant-numeric:tabular-nums}
-.info li{white-space:nowrap}
+.info{list-style:none;padding:0;min-height:5.85em;flex:1 1 auto;font-size:calc(3.1*var(--u));line-height:1.95;color:var(--feldleise);margin-bottom:calc(-1.35*var(--u));font-variant-numeric:tabular-nums}
+.info li{white-space:nowrap;cursor:pointer;border-radius:.4em;margin-left:-.45em;padding-left:.45em;-webkit-tap-highlight-color:transparent}
+.info li:active{background:rgba(255,255,255,.18)}
+.info li:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+.info li.gestellt{color:var(--feldtext);font-weight:650}
+.glocke{display:inline-block;width:1em;height:1em;vertical-align:-.13em}
+.glocke svg{display:block;width:100%;height:100%}
+.info .glocke{padding:0;margin-left:.65em;font-size:1em}
+.info .glocke+span{padding-left:.35em;font-weight:600}
 .info li.wahl{color:var(--feldtext);font-weight:650}
 .info li.aus{text-decoration:line-through}
 .info li.aus span{display:inline-block;text-decoration:none}
@@ -97,6 +105,11 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 /* Lohnt sich das Losgehen noch? Neutraler Knopf in der Form der Linienschilder, vorne ein farbiger Punkt */
 .ampel{display:inline-flex;align-items:center;border-radius:calc(1.25*var(--u));width:15.6em;max-width:100%;padding:.5em .85em .5em .7em;font-size:calc(3.5*var(--u));font-weight:600;letter-spacing:-.015em;line-height:1.2;white-space:nowrap;background:var(--knopf);color:var(--knopftext)}
 .ampel::before{content:"";flex:none;width:.92em;height:.92em;border-radius:50%;margin-right:.55em;background:currentColor;transition:background-color .4s}
+.karte .ampel{padding:.5em .85em .5em .7em;background:var(--knopf);color:var(--knopftext)}
+/* Wecker klingelt: der Knopf wippt, bis man es gesehen hat */
+.klingelt .ampel{animation:wippen .95s ease-in-out 12;transform-origin:0 50%}
+@keyframes wippen{0%,100%{transform:none}50%{transform:scale(1.07)}}
+.ampel.hinweis::before{background:#8a93a1}
 .ampel.gruen::before{background:#16a34a}
 .ampel.gelb::before{background:#ffd000}
 .ampel.orange::before{background:#ff7a00}
@@ -159,10 +172,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   .fuss1{padding-right:8px}
   .zahl b{font-size:calc(20*var(--u))}
   .zahl{height:calc(14.8*var(--u))}
-  .info{min-height:calc(10.7*var(--u))}
   .wohin{display:block;font-size:calc(2.9*var(--u))}
   .wohin em{display:block;margin-top:.4em}
-  .ampel{font-size:calc(1.72*var(--u));padding:.6em .7em .6em .6em;border-radius:8px}
+  .karte .ampel{font-size:calc(1.72*var(--u));padding:.6em .7em .6em .6em;border-radius:8px}
   .info{font-size:calc(2.2*var(--u))}
   .fahrt{grid-template-columns:32% 27% minmax(0,1fr)}
   .fahrt h2{font-size:calc(2.3*var(--u))}
@@ -214,6 +226,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .nacht .eintrag,.abend .eintrag{border-color:#232b36}
 .eintrag b{min-width:120px;font-weight:650;font-variant-numeric:tabular-nums}
 .eintrag .rest{flex:1 1 200px}
+.weckt{margin:0 0 0 10px;padding:8px 14px;font-size:16px}.weckt .glocke{margin-right:.45em}
 .eintrag .ampel{width:auto;font-size:15px;padding:.4em .75em .4em .6em}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -250,6 +263,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <p class="hilfe">Außerhalb dieser Zeit ist die Tafel schwarz. Antippen weckt sie für zwei Minuten auf.</p>
   </div>
 
+  <h3>Wecker</h3>
+  <p class="hilfe">Tippe auf der Tafel auf eine Abfahrtszeit. Sobald der Punkt gelb wird, kommt ein Ton. Noch einmal antippen schaltet den Wecker aus. Die Tafel muss dafür offen bleiben, und die Medienlautstärke muss an sein.</p>
+  <button class="taste" id="tontest">Ton anhören</button>
+
   <h3>Start</h3>
   <p class="hilfe">Gerade: <strong id="startname"></strong></p>
   <div id="schnell"></div>
@@ -276,7 +293,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <p class="hilfe" style="margin-top:28px">Fahrplandaten: EFA-BW / MobiData BW (NVBW), Datenlizenz Deutschland Namensnennung 2.0. Störungen: VVS. Angaben ohne Gewähr. Schrift: Inter (SIL Open Font License).</p>
 </div></div>
 
-<!-- VERSION='2026-12-28-13' bei jeder Änderung hier und in tafel.js hochzählen -->
-<script src="tafel.js?2026-12-28-13"></script>
+<!-- VERSION='2026-12-29-1' bei jeder Änderung hier und in tafel.js hochzählen -->
+<script src="tafel.js?2026-12-29-1"></script>
 </body>
 </html>

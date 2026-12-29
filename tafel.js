@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 
-var VERSION='2026-12-28-13';
+var VERSION='2026-12-29-1';
 
 /* ---------- Voreinstellungen ---------- */
 var VORGABE={
@@ -17,8 +17,6 @@ var VORGABE={
   zeitan:true,an:480,aus:1260,                   /* 8:00 bis 21:00, in Minuten seit Mitternacht */
   nacht:true,von:22,bis:6
 };
-/* Ausnahme für einen einzelnen Tag: an diesem Datum bleibt die Tafel länger an, danach gilt wieder die normale Zeit */
-var AUSNAHME={tag:'2026-12-28',aus:1380};
 /* Welche beiden Fahrten oben groß stehen */
 var NORD=/Backnang|Marbach|Bietigheim|Ludwigsburg|Benningen|Freiberg/;
 var ORTE={
@@ -36,7 +34,7 @@ var TAKT={abfahrten:30000,fahrten:60000,stoerung:120000,uhr:36e5,version:6e5};
 
 /* ---------- Zustand ---------- */
 var $=function(i){return document.getElementById(i)};
-var letzteAkut='',gewechselt=0,S=lade(),abf=null,fahrten={},ausfaelle={},meldungen=null,bekannt={},meldFehler=false,letzte=0,versatz=0,server=0,limit=40,fehler=false,wachBis=0,bild={},zuletzt={};
+var wecker=null,klingel=null,hinweis={},letzteAkut='',gewechselt=0,S=lade(),abf=null,fahrten={},ausfaelle={},meldungen=null,bekannt={},meldFehler=false,letzte=0,versatz=0,server=0,limit=40,fehler=false,wachBis=0,bild={},zuletzt={};
 
 function lade(){
   var s=JSON.parse(JSON.stringify(VORGABE)),g=null,alt=null;
@@ -342,8 +340,8 @@ function wennNeu(k,s,f){if(bild[k]!==s){bild[k]=s;f()}}
 function zeichne(){
   var j=jetzt(),m=tagMin(j),R=document.documentElement,nacht=S.nacht&&im(m,S.von*60,S.bis*60),h=sonne(j);
   R.classList.toggle('nacht',nacht);R.classList.toggle('abend',!nacht&&h<-4);
-  var laenger=ort(j).toISOString().slice(0,10)===AUSNAHME.tag&&S.aus>S.an&&m>=S.an&&m<AUSNAHME.aus;
-  var schlaeft=S.zeitan&&!im(m,S.an,S.aus)&&!laenger&&Date.now()>wachBis;
+  /* mit gestelltem Wecker bleibt die Tafel an */
+  var schlaeft=S.zeitan&&!im(m,S.an,S.aus)&&!wecker&&!klingel&&Date.now()>wachBis;
   $('schlaf').classList.toggle('weg',!schlaeft);
 
   var o=ORTE[S.start.id];
@@ -382,22 +380,88 @@ function ampel(x,j){
   if(luft>=-S.eile*60000)return{farbe:'orange',text:'Nur wenn du schnell bist'};
   return{farbe:'rot',text:'Lohnt sich nicht mehr'};
 }
+
+/* ---------- Wecker ---------- */
+/* Antippen einer Abfahrt stellt ihn. Er meldet sich, sobald der Punkt für diese Fahrt gelb wird. */
+var GELB=2*60000,GLOCKE='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a1.500 1.500 0 0 0-1.500 1.500v.7C7.600 4.900 5.500 7.500 5.500 10.500V15l-1.700 2.300c-.5.7 0 1.700.8 1.700h14.800c.8 0 1.300-1 .8-1.700L18.500 15v-4.500c0-3-2.100-5.600-5-6.300v-.7A1.500 1.500 0 0 0 12 2zM9.500 20.300a2.600 2.600 0 0 0 5 0z"/></svg>';
+function glocke(){var e=bau('span','glocke');e.innerHTML=GLOCKE;return e}
+function schluesselVon(x){return x.nr+'|'+x.soll}
+function weckZeit(x){return x.ab-fuss(x.art)*60000-GELB}
+function istWecker(x){return !!wecker&&schluesselVon(x)===schluesselVon(wecker)}
+function melde(i,t){hinweis[i]={text:t,bis:Date.now()+3500};zeichne()}
+function stelleWecker(x,i){
+  if(!x)return;
+  var j=jetzt();
+  if(istWecker(x)){wecker=null;melde(i,'Wecker aus');return}
+  if(x.aus){melde(i,'Diese Fahrt fällt aus');return}
+  if(weckZeit(x)<=j){melde(i,x.ab-fuss(x.art)*60000<j-S.eile*60000?'Dafür ist es zu spät':'Dafür musst du jetzt los');return}
+  wecker={nr:x.nr,art:x.art,ziel:x.ziel,soll:x.soll,ab:x.ab};klingel=null;
+  ton('an');melde(i,'Wecker klingelt um '+uhr(weckZeit(x)));
+}
+function pruefeWecker(){
+  var j=jetzt();
+  if(klingel&&Date.now()>klingel.bis)klingel=null;
+  if(!wecker)return;
+  /* Verspätung oder Ausfall übernehmen */
+  var x=(abf||[]).filter(istWecker)[0];
+  if(x){
+    if(x.aus){klingel={nr:x.nr,soll:x.soll,text:uhr(x.soll)+' fällt aus',farbe:'rot',bis:Date.now()+60000};wecker=null;ton('ausfall');return}
+    wecker.ab=x.ab;
+  }
+  if(j<weckZeit(wecker))return;
+  if(wecker.ab>j){klingel={nr:wecker.nr,soll:wecker.soll,text:'Jetzt los für '+uhr(wecker.ab),farbe:'gelb',bis:Date.now()+60000};ton('los')}
+  wecker=null;
+}
+/* Töne entstehen direkt im Gerät, es muss nichts geladen werden */
+var klang=null;
+function bereit(){
+  var A=window.AudioContext||window.webkitAudioContext;if(!A)return null;
+  if(!klang)try{klang=new A()}catch(e){return null}
+  if(klang.state!=='running'&&klang.resume)klang.resume().catch(function(){});
+  return klang;
+}
+document.addEventListener('click',bereit); /* der Browser erlaubt Töne erst nach dem ersten Antippen */
+function schlag(k,t,f,laut,lang){
+  [[1,1],[2,.32],[3.01,.12]].forEach(function(o){
+    var q=k.createOscillator(),g=k.createGain();q.type='sine';q.frequency.value=f*o[0];
+    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(laut*o[1],t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+lang);
+    q.connect(g);g.connect(k.destination);q.start(t);q.stop(t+lang+.05);
+  });
+}
+function ton(art){
+  var k=bereit();if(!k)return;
+  function los(){
+    var t=k.currentTime+.15,i;
+    if(art==='an'){schlag(k,t,988,.3,.5);schlag(k,t+.14,1319,.3,.7)}
+    else if(art==='ausfall')for(i=0;i<2;i++){schlag(k,t+i*1.1,659,.6,.6);schlag(k,t+i*1.1+.28,440,.6,.9)}
+    else for(i=0;i<4;i++)[784,988,1175,1568].forEach(function(f,n){schlag(k,t+i*1.9+n*.17,f,i?.62:.4,n===3?1.5:.8)});
+  }
+  if(k.state==='running')los();else if(k.resume)k.resume().then(los,function(){});
+}
+
 function zeichneKarten(K,j){
   var box=$('paar');
   wennNeu('karten',K.map(function(k){return k.schluessel}).join('~')+S.start.id,function(){
     box.textContent='';
     K.forEach(function(k,i){
-      var c=bau('button','karte '+kartenArt(k)),w=bau('div','wohin'),mi=bau('div','mitte1'),z=bau('div','zahl');
+      var c=bau('div','karte '+kartenArt(k)),w=bau('button','wohin'),mi=bau('div','mitte1'),z=bau('button','zahl');
       z.appendChild(bau('b'));z.appendChild(bau('span'));mi.appendChild(z);mi.appendChild(bau('ul','info'));
-      c.appendChild(w);c.appendChild(mi);c.appendChild(bau('span','ampel weg'));box.appendChild(c);
-      c.onclick=function(){zeigeAbfahrten(i)};
+      c.appendChild(w);c.appendChild(mi);c.appendChild(bau('button','ampel weg'));box.appendChild(c);
+      /* Zeit antippen: Wecker für diese Fahrt. Große Zahl oder Knopf: Wecker für die empfohlene Fahrt. Sonst: Liste */
+      c.onclick=function(e){
+        var li=e.target.closest('li');
+        if(li&&li.parentNode.children.length&&c.reihen){var x=c.reihen[Array.prototype.indexOf.call(li.parentNode.children,li)];if(x){stelleWecker(x,i);return}}
+        if(e.target.closest('.zahl,.ampel')&&c.wahl){stelleWecker(c.wahl,i);return}
+        zeigeAbfahrten(i);
+      };
+      c.onkeydown=function(e){if((e.key==='Enter'||e.key===' ')&&e.target.tagName==='LI'){e.preventDefault();e.target.click()}};
       ['w','z','a','i'].forEach(function(t){bild[t+i]=null});
     });
   });
   K.forEach(function(k,i){
     var c=box.children[i],offen=(abf||[]).filter(function(x){return k.passt(x)&&x.ab>j-15000}),faehrt=offen.filter(function(x){return !x.aus}),
         n=faehrt[0],d=faehrt[1],a=n?ampel(n,j):null;
-    var zahl='...',einheit='',wort=true,zeilen=[],hin='';
+    var zahl='...',einheit='',wort=true,zeilen=[],hin='';c.reihen=null;c.wahl=null;
     var kopf=n||offen[0]||(k.linie?{nr:k.linie,art:kartenArt(k),ziel:''}:null);
     wennNeu('w'+i,kopf?kopf.nr+(k.titel||k.wohin||kopf.ziel):'-',function(){
       var w=c.querySelector('.wohin');w.textContent='';if(kopf)w.appendChild(schild(kopf));w.appendChild(bau('em','',k.titel?'Richtung '+k.titel:k.wohin||(kopf&&kopf.ziel)||''))});
@@ -406,7 +470,11 @@ function zeichneKarten(K,j){
       if(m>=100)zahl=uhr(n.ab);else{zahl=String(m);einheit='Min';wort=false}
       /* hervorgehoben ist die Fahrt, für die sich das Losgehen lohnt */
       var wahl=a&&a.farbe==='rot'&&d?d:n;
-      zeilen=offen.slice(0,3).map(function(x){
+      var reihen=offen.slice(0,3),mitW=offen.filter(istWecker)[0];
+      if(mitW&&reihen.indexOf(mitW)<0)reihen[2]=mitW; /* die Fahrt mit Wecker bleibt immer sichtbar */
+      c.reihen=reihen;c.wahl=wahl;
+      zeilen=reihen.map(function(x){
+        if(x===mitW)return[uhr(x.ab),'in '+dauerText(Math.max(1,Math.ceil((weckZeit(x)-j)/60000))),(x===wahl?'wahl ':'')+'gestellt'];
         var v=x.ist?Math.round((x.ist-x.soll)/60000):0,t=[];
         if(x.aus)t.push('fällt aus');
         else{
@@ -424,7 +492,16 @@ function zeichneKarten(K,j){
       b.classList.remove('neu');void b.offsetWidth;b.classList.add('neu')});
     wennNeu('i'+i,JSON.stringify(zeilen),function(){
       var f=c.querySelector('.info');f.textContent='';
-      zeilen.forEach(function(q){var li=bau('li',q[2],q[0]);if(q[1])li.appendChild(bau('span','',q[1]));f.appendChild(li)})});
+      zeilen.forEach(function(q){
+        var li=bau('li',q[2],q[0]),g=/gestellt/.test(q[2]);
+        if(c.reihen){li.tabIndex=0;li.setAttribute('role','button');li.setAttribute('aria-label',q[0]+(g?', Wecker klingelt '+q[1]+', antippen zum Ausschalten':', antippen für Wecker'))}
+        if(g)li.appendChild(glocke());
+        if(q[1])li.appendChild(bau('span','',q[1]));f.appendChild(li)})});
+    /* Knopf: beim Klingeln und kurz nach dem Antippen steht dort die Rückmeldung */
+    var kl=klingel&&(k.linie?k.linie===klingel.nr:(abf||[]).some(function(x){return k.passt(x)&&schluesselVon(x)===klingel.nr+'|'+klingel.soll})),h=hinweis[i];
+    if(kl)a={farbe:klingel.farbe,text:klingel.text};
+    else if(h&&Date.now()<h.bis)a={farbe:'hinweis',text:h.text};
+    c.classList.toggle('klingelt',!!kl);
     wennNeu('a'+i,a?a.farbe+a.text:'',function(){var e=c.querySelector('.ampel');e.className='ampel '+(a?a.farbe:'weg');e.textContent=a?a.text:''});
   });
 }
@@ -485,6 +562,10 @@ function zeigeAbfahrten(i){
     e.appendChild(bau('b','',uhr(x.ab)));
     var r=bau('span','rest');r.appendChild(schild(x));r.appendChild(document.createTextNode(' '+x.ziel+(v>0?', '+v+' Min später':'')));e.appendChild(r);
     if(x.aus)e.appendChild(bau('span','ampel rot','fällt aus'));else if(a)e.appendChild(bau('span','ampel '+a.farbe,a.text));
+    if(!x.aus&&weckZeit(x)>j){
+      var an=istWecker(x),g=bau('button','taste weckt'+(an?' voll':''));g.appendChild(glocke());g.appendChild(document.createTextNode(an?'klingelt '+uhr(weckZeit(x)):'Wecker'));
+      g.onclick=function(){stelleWecker(x,i);zeigeAbfahrten(i)};e.appendChild(g);
+    }
     l.appendChild(e);
   });
   if(!x.length)l.appendChild(bau('p','','Gerade keine Abfahrt gefunden.'));
@@ -568,7 +649,7 @@ function einst(){
 }
 function neu(){sichern();einst();zeichne()}
 function start(x){
-  S.start={id:x.id,name:x.name};sichern();abf=null;fahrten={};ausfaelle={};letzte=0;limit=40;bild={};
+  S.start={id:x.id,name:x.name};sichern();abf=null;fahrten={};ausfaelle={};letzte=0;wecker=null;klingel=null;limit=40;bild={};
   $('suchstart').value='';$('trefferstart').textContent='';einst();zeichne();holeAbfahrten();holeFahrten();
 }
 function suche(feld,liste,wahl){
@@ -604,6 +685,7 @@ $('vollbild').onclick=function(){
 function vb(){text($('vollbild'),document.fullscreenElement||document.webkitFullscreenElement?'Vollbild ausschalten':'Vollbild einschalten')}
 document.addEventListener('fullscreenchange',vb);document.addEventListener('webkitfullscreenchange',vb);
 
+$('tontest').onclick=function(){ton('los')};
 /* ---------- Bildschirm anlassen ---------- */
 var sperre=null;
 function wach(){
@@ -619,7 +701,7 @@ function pruefeVersion(){ /* neue Fassung der Webseite von selbst laden */
   if(!/^http/.test(location.protocol))return;
   fetch('index.html?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
     var m=t.match(/VERSION='([^']+)'/);
-    if(m&&m[1]!==VERSION&&$('blatt').classList.contains('weg')&&$('meldungen').classList.contains('weg'))location.reload();
+    if(m&&m[1]!==VERSION&&!wecker&&!klingel&&$('blatt').classList.contains('weg')&&$('meldungen').classList.contains('weg'))location.reload();
   }).catch(function(){});
 }
 function alles(){holeAbfahrten();holeFahrten();holeStoerungen();wach()}
@@ -629,6 +711,7 @@ window.addEventListener('resize',zeichne);
 zuletzt.version=Date.now();
 var schlief=false;
 setInterval(function(){
+  pruefeWecker();
   if(document.hidden)return;
   zeichne();var t=Date.now(),zu=!$('schlaf').classList.contains('weg');
   if(t-zuletzt.version>TAKT.version)pruefeVersion();
