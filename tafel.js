@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 
-var VERSION='2026-12-29-1';
+var VERSION='2026-12-29-2';
 
 /* ---------- Voreinstellungen ---------- */
 var VORGABE={
@@ -312,7 +312,7 @@ function warnungen(j){
   var eigene=karten().map(function(k){return k.linie});
   function rang(x){return !x.id?1:x.linien.some(function(l){return eigene.indexOf(l.nr)>=0})?0:2}
   rot=rot.map(function(x,i){return[rang(x),i,x]}).sort(function(a,b){return a[0]-b[0]||a[1]-b[1]}).map(function(x){return x[2]});
-  return{rot:rot,oben:rot.filter(function(x){return x.haus}),hinweis:hinweis,linien:Object.keys(meine)};
+  return{rot:rot,oben:rot.filter(function(x){return x.haus&&(x.id||!rot.some(function(y){return y.id&&y.haus&&y.linien.some(function(l){return l.nr===x.linien[0].nr})}))}),hinweis:hinweis,linien:Object.keys(meine)};
 }
 
 /* ---------- Sonnenstand in Stuttgart: nach Sonnenuntergang wird der untere Teil dunkel ---------- */
@@ -472,11 +472,15 @@ function zeichneKarten(K,j){
       var wahl=a&&a.farbe==='rot'&&d?d:n;
       var reihen=offen.slice(0,3),mitW=offen.filter(istWecker)[0];
       if(mitW&&reihen.indexOf(mitW)<0)reihen[2]=mitW; /* die Fahrt mit Wecker bleibt immer sichtbar */
+      if(reihen.indexOf(wahl)<0&&reihen[2]!==mitW)reihen[2]=wahl;
+      var unsicher=!n.ist&&offen[0].aus&&gestoert(n.nr,j);
+      if(unsicher){zahl='–';einheit='';wort=false;a={farbe:'rot',text:'Fährt gerade nicht'}}
       c.reihen=reihen;c.wahl=wahl;
       zeilen=reihen.map(function(x){
         if(x===mitW)return[uhr(x.ab),'in '+dauerText(Math.max(1,Math.ceil((weckZeit(x)-j)/60000))),(x===wahl?'wahl ':'')+'gestellt'];
         var v=x.ist?Math.round((x.ist-x.soll)/60000):0,t=[];
         if(x.aus)t.push('fällt aus');
+        else if(unsicher)t.push('unsicher');
         else{
           if(v>0)t.push(v+' Min später');
           if(x===wahl&&wahl!==n){var l=d.ab-fuss(d.art)*60000-j;t=[l<60000?'dafür jetzt los':'los in '+dauerText(minuten(l))]}
@@ -513,6 +517,7 @@ function ankunft(z,an){
 function zeichneZiele(j){
   var da={};
   var alle=S.ziele.map(function(z){
+    var sonst=z.linie||(S.start.id==='de:08111:100'&&WEG[z.id]||[])[0];
     var o={name:z.name},f=besteFahrten(z,j),st=zielMeldungen(z,j);
     if(st.length){
       o.stoer={akut:st[0].akut,linie:st[0].linie,kurz:st[0].kurz,wann:st[0].wann};
@@ -523,7 +528,7 @@ function zeichneZiele(j){
     if(!f.length){o.leer='Suche neue Verbindung';return o}
     var a=f[0],w=fuss(a.erste.art),geh=a.ab-w*60000;
     o.min=Math.round((a.an-geh)/60000)+((z.enden&&z.enden[0]||{}).min||0);
-    o.los=(geh-j<60000?'Jetzt los':(w?'Los ':'Ab ')+uhr(geh))+(z.linie&&a.erste.nr!==z.linie?' mit '+a.erste.nr:'');
+    o.los=(geh-j<60000?'Jetzt los':(w?'Los ':'Ab ')+uhr(geh))+(sonst&&a.erste.nr!==sonst?' mit '+a.erste.nr:'');
     o.da=ankunft(z,a.an);
     return o;
   });
