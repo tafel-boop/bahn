@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 
-var VERSION='2026-12-29-7';
+var VERSION='2026-12-29-8';
 
 /* ---------- Voreinstellungen ---------- */
 var VORGABE={
@@ -170,7 +170,7 @@ function pruefeUhr(){
    Der VVS schickt alles in einem Topf: Störungen, Baustellen, Fahrplanwechsel.
    rot     = läuft gerade und betrifft den Betrieb jetzt (Störung, Sperrung, Fahrtausfälle)
    hinweis = geplant (Baustelle, nächtliche Ausfälle), gilt gerade oder in den nächsten 12 Stunden */
-var ERLEDIGT=/beendet|behoben|aufgehoben|wieder frei|wieder regulär/i;
+var ERLEDIGT=/beendet|behoben|aufgehoben|freigegeben|wieder (?:frei|regulär|befahrbar|normal|planmäßig|nach (?:fahr)?plan|offen|in betrieb)/i;
 var WICHTIG=/ausf[aä]ll|fällt|fallen|gesperrt|sperrung|unterbroch|unterbrechung|entf[aä]ll|umleit|umgeleitet|ersatz|nicht bedient|nicht angefahren|baustelle|bauarbeiten|fahrplanänderung|störung|verspätung|eingestellt|verlegt/i;
 var EGAL=/treppe|schalterhalle|aufzug|fahrkarte|zusätzliche fahrten|fahrplanwechsel/i;
 function klartext(h){return(h||'').replace(/<br[^>]*>|<\/(?:p|div|li)>/gi,'\n').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/\r/g,'').replace(/[ \t]+/g,' ').replace(/ ?\n ?/g,'\n').replace(/\n{3,}/g,'\n\n').trim()}
