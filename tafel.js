@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 
-var VERSION='2026-12-29-2';
+var VERSION='2026-12-29-3';
 
 /* ---------- Voreinstellungen ---------- */
 var VORGABE={
@@ -69,9 +69,19 @@ function eins(b,pfad,dauer){
 }
 function hole(pfad){
   if(server&&Date.now()-gewechselt>3e5)server=0; /* nach 5 Minuten wieder den ersten Server versuchen, damit alle Geräte dasselbe zeigen */
-  return eins(SERVER[server],pfad).catch(function(){
-    var a=1-server;
-    return eins(SERVER[a],pfad).then(function(d){server=a;gewechselt=Date.now();return d});
+  var s=server;
+  /* Antwortet der eine Server nicht in 5 Sekunden (kommt bei großen Störungen vor), wird der andere dazu gefragt; die erste gute Antwort zählt */
+  return new Promise(function(ok,nein){
+    var fertig=false,offen=1,beide=false;
+    function gut(n){return function(d){
+      if(fertig)return;fertig=true;
+      if(n!==s){server=n;gewechselt=Date.now()}
+      ok(d);
+    }}
+    function schlecht(e){offen--;if(fertig)return;if(!beide)zweiter();else if(!offen)nein(e)}
+    function zweiter(){if(beide||fertig)return;beide=true;offen++;eins(SERVER[1-s],pfad).then(gut(1-s),schlecht)}
+    eins(SERVER[s],pfad).then(gut(s),schlecht);
+    setTimeout(zweiter,5000);
   });
 }
 function hatAusfall(o){return !!o.isCancelled||(o.realtimeStatus||[]).some(function(x){return /CANCEL/.test(x)})}
