@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 
-var VERSION='2026-12-29-4';
+var VERSION='2026-12-29-5';
 
 /* ---------- Voreinstellungen ---------- */
 var VORGABE={
@@ -420,9 +420,10 @@ function holeErsatz(linie){
   (e.haltName===sev.bis&&e.halt?Promise.resolve(e.halt):hole('XML_STOPFINDER_REQUEST?outputFormat=rapidJSON&type_sf=any&anyObjFilter_sf=2&name_sf='+encodeURIComponent('Stuttgart '+sev.bis)).then(function(d){
     var o=(d.locations||[]).filter(function(x){return /^de:08111:/.test(x.id)})[0];e.haltName=sev.bis;e.halt=o?o.id:null;return e.halt})).then(function(id){
     if(!id)return;
-    return hole('XML_DM_REQUEST?outputFormat=rapidJSON&mode=direct&type_dm=any&name_dm='+encodeURIComponent(id)+'&useRealtime=1&limit=60').then(function(d){
+    /* direkt beim VVS fragen: nur dort stimmt das Fahrtziel der Bahnen, die unterwegs wenden */
+    return eins(VVS,'XML_DM_REQUEST?outputFormat=rapidJSON&mode=direct&type_dm=any&name_dm='+encodeURIComponent(id)+'&useRealtime=1&limit=80').then(function(d){
       var hier=S.start.name.replace(/^.*, /,'');
-      e.ab=(d.stopEvents||[]).filter(function(x){return nummer(x.transportation)===linie&&!hatAusfall(x)&&kurz(x.transportation.destination.name)!==hier}).map(function(x){return Date.parse(x.departureTimeEstimated||x.departureTimePlanned)});
+      e.ab=(d.stopEvents||[]).filter(function(x){return nummer(x.transportation)===linie&&!hatAusfall(x)&&kurz(x.transportation.destination.name)!==hier}).map(function(x){return Date.parse(x.departureTimeEstimated||x.departureTimePlanned)}).sort(function(a,b){return a-b});
       zeichne();
     });
   }).catch(function(){});
