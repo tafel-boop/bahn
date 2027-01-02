@@ -62,7 +62,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .warnung i{font-style:normal;margin-left:auto;padding-left:1em;white-space:nowrap;opacity:.85;font-size:.85em}
 @keyframes runter{from{opacity:0;transform:translateY(-40%)}to{opacity:1;transform:none}}
 
-/* Großes Feld: die beiden Linien von zu Hause */
+/* Großes Feld: die beiden Linien ab Start */
 .feld{background:linear-gradient(to right,var(--links) 50%,var(--rechts) 50%);color:var(--feldtext);flex:1 1 auto;display:flex}
 .feld .in{flex:1;display:flex;flex-direction:column;padding:calc(4.6*var(--u)) 0 calc(5.4*var(--u))}
 .kopf,.karte{padding:0 calc(7*var(--u))}
@@ -243,6 +243,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .blatt input[type=text],.blatt select{width:100%;min-height:48px;border:1px solid #c5ccd6;border-radius:12px;background:#fff;padding:10px 14px;font-size:17px}
 .nacht .blatt input[type=text],.nacht .blatt select,.abend .blatt input[type=text],.abend .blatt select{background:#161c25;border-color:#344052}
 .blatt select{width:auto;margin-right:8px}
+.blatt input.endname{flex:1 1 130px;min-width:0;width:auto;margin-right:12px}
 .treffer button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #dfe3e9;background:none;padding:13px 4px;min-height:48px}
 .nacht .treffer button,.abend .treffer button{border-color:#232b36}
 .stufe{display:flex;align-items:center;flex:none}
@@ -275,7 +276,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <div class="tafel">
   <button class="warnung weg" id="warnung" aria-live="polite"></button>
   <section class="feld"><div class="in schieb">
-    <div class="kopf"><h1 id="halt">Zuhause</h1><div class="uhr" id="uhr"></div></div>
+    <div class="kopf"><h1 id="halt">&nbsp;</h1><div class="uhr" id="uhr"></div></div>
     <div class="paar" id="paar"></div>
   </div></section>
   <section class="ziele schieb" id="ziele"></section>
@@ -311,15 +312,17 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <div id="schnell"></div>
   <input type="text" id="suchstart" placeholder="Andere Haltestelle suchen" autocomplete="off">
   <div class="treffer" id="trefferstart"></div>
+  <p class="hilfe" style="margin-top:14px">Eigener Name, der groß oben auf der Tafel steht. Er bleibt nur auf diesem Gerät.</p>
+  <input type="text" id="eigenname" maxlength="24" autocomplete="off" aria-label="Eigener Name für die Starthaltestelle">
 
-  <h3>Fußweg von zu Hause</h3>
+  <h3>Fußweg zur Haltestelle</h3>
   <p class="hilfe">Mit Schuhe anziehen. Gilt für die Starthaltestelle, die oben eingestellt ist.</p>
   <div class="reihe"><span>Zur Bahn</span><div class="stufe" id="stufebahn"></div></div>
   <div class="reihe"><span>Zum Bus</span><div class="stufe" id="stufebus"></div></div>
   <div class="reihe"><span>Wenn ich mich beeile, spare ich</span><div class="stufe" id="stufeeile"></div></div>
 
   <h3>Ziele</h3>
-  <p class="hilfe">Bis zu vier. Unter „Los mit“ kannst du festlegen, mit welcher Linie es losgeht, zum Beispiel 412. Leer heißt: die schnellste Verbindung.</p>
+  <p class="hilfe">Bis zu vier. Unter „Los mit“ kannst du festlegen, mit welcher Linie es losgeht, zum Beispiel 412. Leer heißt: die schnellste Verbindung. Eigene Namen bleiben nur auf diesem Gerät.</p>
   <div id="zielliste"></div>
   <div id="neuesziel" style="margin-top:14px"><input type="text" id="suchziel" placeholder="Haltestelle für neues Ziel suchen" autocomplete="off">
   <div class="treffer" id="trefferziel"></div></div>
@@ -332,7 +335,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <p class="hilfe" style="margin-top:28px">Fahrplandaten: EFA-BW / MobiData BW (NVBW), Datenlizenz Deutschland Namensnennung 2.0. Störungen: VVS. Angaben ohne Gewähr. Schrift: Inter (SIL Open Font License).</p>
 </div></div>
 
-<!-- VERSION='2026-12-29-8' bei jeder Änderung hier und in tafel.js hochzählen -->
-<script src="tafel.js?2026-12-29-8"></script>
+<!-- VERSION='2027-01-02-1' bei jeder Änderung hier und in tafel.js hochzählen -->
+<script src="tafel.js?2027-01-02-1"></script>
 </body>
 </html>

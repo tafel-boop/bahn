@@ -2,17 +2,18 @@
 (function(){
 'use strict';
 
-var VERSION='2026-12-29-8';
+var VERSION='2027-01-02-1';
 
 /* ---------- Voreinstellungen ---------- */
 var VORGABE={
   start:{id:'de:08111:100',name:'Stammheim'},
-  fuss:{'de:08111:100':{bahn:5,bus:6}},          /* Minuten von zu Hause, mit Schuhe anziehen */
+  fuss:{'de:08111:100':{bahn:5,bus:6}},          /* Minuten bis zur Haltestelle */
   ziele:[
     {name:'Zur EH',id:'de:08118:5519',ort:'Ludwigsburg, Karlshöhe',linie:'412',auch:['S4','S5','427'],enden:[{name:'',min:3}]},
     {name:'Zur PH',id:'de:08118:5543',ort:'Ludwigsburg, Pädagogische Hochschule',linie:'412',auch:['S4','S5'],enden:[{name:'',min:0}]},
-    {name:'Nach Gaisburg',id:'de:08111:79',ort:'Stuttgart, Gaisburg',linie:'',auch:['U4'],enden:[{name:'Kita',min:6},{name:'Eltern',min:8}]}
+    {name:'Nach Gaisburg',id:'de:08111:79',ort:'Stuttgart, Gaisburg',linie:'',auch:['U4'],enden:[{name:'Ziel 1',min:6},{name:'Ziel 2',min:8}]}
   ],
+  namen:{},                                      /* eigene Namen für Haltestellen, stehen nur auf dem jeweiligen Gerät */
   eile:2,                                        /* so viele Minuten schneller, wenn man sich beeilt */
   zeitan:true,an:480,aus:1260,                   /* 8:00 bis 21:00, in Minuten seit Mitternacht */
   nacht:true,von:22,bis:6
@@ -20,10 +21,10 @@ var VORGABE={
 /* Welche beiden Fahrten oben groß stehen */
 var NORD=/Backnang|Marbach|Bietigheim|Ludwigsburg|Benningen|Freiberg/;
 var ORTE={
-  'de:08111:100':{titel:'Zuhause',name:'Stammheim',knopf:'Zuhause (Stammheim)',karten:[
+  'de:08111:100':{name:'Stammheim',karten:[
     {linie:'U15'},
     {linie:'412',wohin:'Kornwestheim'}]},
-  'de:08118:1402':{name:'Kornwestheim Bahnhof',knopf:'Kornwestheim Bahnhof',karten:[
+  'de:08118:1402':{name:'Kornwestheim Bahnhof',karten:[
     {titel:'Stuttgart',passt:function(x){return x.art!=='b'&&!NORD.test(x.ziel)}},
     {titel:'Ludwigsburg',passt:function(x){return x.art!=='b'&&NORD.test(x.ziel)}}]}
 };
@@ -44,6 +45,9 @@ function lade(){
   return s;
 }
 function sichern(){try{localStorage.setItem('tafel.v2',JSON.stringify(S))}catch(e){}}
+/* Selbst vergebener Name, sonst leer. Wird nie verschickt, nur hier im Browser gespeichert. */
+function eigen(id){return(S.namen&&S.namen[id]||'').trim()}
+function mitName(id,name){var e=eigen(id);return e&&e!==name?e+' ('+name+')':name}
 function fuss(art){var f=S.fuss[S.start.id]||{};return(art==='b'?f.bus:f.bahn)||0}
 
 /* ---------- Zeit: immer deutsche Zeit, egal wie das Tablet eingestellt ist ---------- */
@@ -313,7 +317,7 @@ function meineLinien(j){
 }
 function warnungen(j){
   var haus=hausLinien(),meine=meineLinien(j),rot=[],hinweis=[],halte=[S.start.id].concat(S.ziele.map(function(z){return z.id}));
-  /* 1. Einzelne Fahrten von zu Hause, die in den nächsten 60 Minuten ausfallen */
+  /* 1. Einzelne Fahrten ab der Starthaltestelle, die in den nächsten 60 Minuten ausfallen */
   karten().forEach(function(k){
     var aus=(abf||[]).filter(function(x){return k.passt(x)&&x.aus&&x.soll>j-60000&&x.soll<j+36e5});
     if(aus.length)rot.push({haus:true,linien:[aus[0]],titel:(aus.length>1?'Fahrten um ':'Fahrt um ')+aus.map(function(x){return uhr(x.soll)}).join(', ')+(aus.length>1?' fallen aus':' fällt aus'),inhalt:'',von:0,bis:0});
@@ -362,8 +366,8 @@ function zeichne(){
   var schlaeft=S.zeitan&&!im(m,S.an,S.aus)&&!wecker.length&&!klingel.length&&Date.now()>wachBis;
   $('schlaf').classList.toggle('weg',!schlaeft);
 
-  var o=ORTE[S.start.id];
-  wennNeu('kopf',S.start.name,function(){var e=$('halt');e.textContent=o&&o.titel||S.start.name});
+  var kopfname=eigen(S.start.id)||S.start.name;
+  wennNeu('kopf',kopfname,function(){$('halt').textContent=kopfname});
   text($('uhr'),uhr(j));
 
   var K=karten(),F=nacht?NACHT:FARBEN,fa=K.map(function(k){return F[kartenArt(k)]}),li=fa[0]||F.u,re=fa[1]||li;
@@ -758,11 +762,12 @@ function stufe(el,wert,anzeige,setze){
 function min1(v){return v?v+' Min':'0 Min'}
 function hm(v){return zz(Math.floor(v/60)%24)+':'+zz(v%60)}
 function einst(){
-  var o=ORTE[S.start.id];text($('startname'),o&&o.knopf||S.start.name);
+  text($('startname'),mitName(S.start.id,S.start.name));
+  var en=$('eigenname');if(document.activeElement!==en)en.value=eigen(S.start.id);en.placeholder=S.start.name;
   $('zeitan').checked=S.zeitan;$('zeitbox').classList.toggle('weg',!S.zeitan);
   ['an','aus'].forEach(function(k){stufe('stufe'+k,S[k],hm,function(d){S[k]=(S[k]+d*15+1440)%1440;neu()})});
   var s=$('schnell');s.textContent='';
-  Object.keys(ORTE).forEach(function(id){var b=bau('button','taste'+(id===S.start.id?' voll':''),ORTE[id].knopf);b.onclick=function(){start({id:id,name:ORTE[id].name})};s.appendChild(b)});
+  Object.keys(ORTE).forEach(function(id){var b=bau('button','taste'+(id===S.start.id?' voll':''),mitName(id,ORTE[id].name));b.onclick=function(){start({id:id,name:ORTE[id].name})};s.appendChild(b)});
   ['bahn','bus'].forEach(function(k){var f=S.fuss[S.start.id]||{};stufe('stufe'+k,f[k]||0,min1,function(d){
     var x=S.fuss[S.start.id]||(S.fuss[S.start.id]={bahn:0,bus:0});x[k]=Math.min(45,Math.max(0,(x[k]||0)+d));neu()})});
   stufe('stufeeile',S.eile,min1,function(d){S.eile=Math.min(5,Math.max(0,S.eile+d));neu()});
@@ -777,7 +782,12 @@ function einst(){
     li.onchange=function(){z.linie=li.value.trim().toUpperCase();sichern();holeFahrt(z)};
     r2.appendChild(bau('span','','Los mit'));r2.appendChild(li);d.appendChild(r2);
     (z.enden=z.enden&&z.enden.length?z.enden:[{name:'',min:0}]).forEach(function(e){
-      var r3=bau('div','reihe'),st=bau('div','stufe');r3.appendChild(bau('span','','Fußweg am Ziel'+(e.name?': '+e.name:'')));r3.appendChild(st);
+      var r3=bau('div','reihe'),st=bau('div','stufe');
+      if(z.enden.length>1){
+        var en=bau('input','endname');en.type='text';en.value=e.name;en.maxLength=14;en.setAttribute('aria-label','Name für das Ziel');
+        en.oninput=function(){e.name=en.value;sichern();zeichne()};r3.appendChild(en);
+      }else r3.appendChild(bau('span','','Fußweg am Ziel'));
+      r3.appendChild(st);
       stufe(st,e.min,min1,function(x){e.min=Math.min(60,Math.max(0,e.min+x));neu()});d.appendChild(r3);
     });
     l.appendChild(d);
@@ -807,6 +817,7 @@ function suche(feld,liste,wahl){
 suche('suchstart','trefferstart',function(x){start({id:x.id,name:x.disassembledName||x.name})});
 suche('suchziel','trefferziel',function(x){var z={name:('Nach '+(x.disassembledName||x.name)).slice(0,24),id:x.id,ort:x.name,linie:'',enden:[{name:'',min:0}]};S.ziele.push(z);neu();holeFahrt(z)});
 for(var i=0;i<24;i++)['von','bis'].forEach(function(k){var o=bau('option','',zz(i)+':00');o.value=i;$(k).appendChild(o)});
+$('eigenname').oninput=function(){S.namen=S.namen||{};S.namen[S.start.id]=this.value;sichern();text($('startname'),mitName(S.start.id,S.start.name));zeichne()};
 $('zeitan').onchange=function(){S.zeitan=this.checked;neu()};
 $('nacht').onchange=function(){S.nacht=this.checked;neu()};
 $('von').onchange=$('bis').onchange=function(){S[this.id]=+this.value;sichern();zeichne()};
